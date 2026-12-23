@@ -28,6 +28,47 @@ export function estimateGenerationCost(request) {
   return Number((request.duration_seconds * rate).toFixed(2));
 }
 
+export async function getGenerationStatus(providerTaskId) {
+  const apiKey = process.env.RUNWAYML_API_SECRET;
+  if (!apiKey) {
+    const error = new Error("VIDEO_PROVIDER_NOT_CONFIGURED");
+    error.code = "VIDEO_PROVIDER_NOT_CONFIGURED";
+    throw error;
+  }
+
+  const response = await fetch(`${API_BASE}/tasks/${encodeURIComponent(providerTaskId)}`, {
+    method: "GET",
+    headers: {
+      authorization: `Bearer ${apiKey}`,
+      "X-Runway-Version": API_VERSION
+    },
+    signal: AbortSignal.timeout(15_000)
+  });
+
+  if (!response.ok) {
+    const error = new Error("Video provider could not retrieve this task.");
+    error.code = response.status === 404 ? "VIDEO_TASK_NOT_FOUND" : "VIDEO_PROVIDER_STATUS_ERROR";
+    error.status = response.status === 404 ? 404 : response.status === 429 ? 429 : 502;
+    throw error;
+  }
+
+  const task = await response.json();
+  if (!task || typeof task.status !== "string") {
+    const error = new Error("Video provider returned an invalid task status.");
+    error.code = "VIDEO_PROVIDER_INVALID_RESPONSE";
+    error.status = 502;
+    throw error;
+  }
+
+  // Runway output URLs expire; keep them server-side until durable private storage exists.
+  return {
+    status: task.status,
+    createdAt: task.createdAt || null,
+    failure: task.failure || task.failureCode || null,
+    outputAvailable: task.status === "SUCCEEDED" && Array.isArray(task.output) && task.output.length > 0
+  };
+}
+
 export async function submitGeneration(request) {
   const apiKey = process.env.RUNWAYML_API_SECRET;
   if (!apiKey) {
