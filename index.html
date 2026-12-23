@@ -23,7 +23,7 @@
     .preview{min-height:380px;border:1px dashed #3b4561;border-radius:15px;background:radial-gradient(circle at 50% 35%,#24294a,#0b0f1b 65%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
     .play{width:66px;height:66px;border-radius:50%;display:grid;place-items:center;background:#ffffff12;border:1px solid #ffffff25;font-size:25px;margin-bottom:18px}
     .preview strong{font-size:16px}.preview p{max-width:270px;color:var(--muted);font-size:13px}.status{margin-top:14px;color:#f5cf83;font-size:12px}
-    .foot{margin-top:22px;color:#7f8aa4;text-align:center;font-size:12px}.tag{display:inline-block;border:1px solid #3c4561;color:#c8c1ff;border-radius:30px;padding:5px 10px;font-size:11px;margin-top:12px}
+    .account{margin:0 0 18px;background:#111522;border:1px solid var(--line);border-radius:16px;padding:18px}.account-row{display:flex;gap:10px;flex-wrap:wrap}.account input{min-width:0;flex:1;background:#0b0f1b;color:var(--text);border:1px solid #303850;border-radius:10px;padding:11px}.secondary{border:1px solid #424b68;border-radius:10px;background:#20263a;color:var(--text);padding:10px 14px;cursor:pointer}.history{margin-top:12px;color:var(--muted);font-size:13px}.history-item{padding:9px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.foot{margin-top:22px;color:#7f8aa4;text-align:center;font-size:12px}.tag{display:inline-block;border:1px solid #3c4561;color:#c8c1ff;border-radius:30px;padding:5px 10px;font-size:11px;margin-top:12px}
     @media(max-width:760px){.top{margin-bottom:48px}.workspace{grid-template-columns:1fr}.preview{min-height:260px}.wrap{padding:20px 15px 48px}}
   </style>
 </head>
@@ -35,6 +35,20 @@
   <section class="hero"><div class="eyebrow" id="eyebrow">ВАША ИДЕЯ — ВАШЕ ВИДЕО</div>
     <h1 id="headline">Создавайте видео из текста</h1><p id="subtitle">Опишите сцену, выберите формат и подготовьте запрос для генерации видео с помощью ИИ.</p>
     <span class="tag" id="tag">ПЕРВАЯ ВЕРСИЯ · DEMO</span>
+  </section>
+  <section class="account">
+    <h2 id="accountTitle">Личный кабинет</h2>
+    <div class="account-row" id="authControls">
+      <input id="email" type="email" autocomplete="email" placeholder="Email">
+      <input id="password" type="password" autocomplete="current-password" minlength="12" placeholder="Пароль (не менее 12 символов)">
+      <button class="secondary" id="loginBtn" type="button">Войти</button>
+      <button class="secondary" id="registerBtn" type="button">Регистрация</button>
+    </div>
+    <div class="account-row" id="signedControls" hidden>
+      <span id="signedEmail"></span><button class="secondary" id="refreshHistory" type="button">Обновить историю</button><button class="secondary" id="logoutBtn" type="button">Выйти</button>
+    </div>
+    <div class="history" id="accountMessage" aria-live="polite">Войдите или создайте аккаунт, чтобы видеть свои генерации.</div>
+    <div class="history" id="history"></div>
   </section>
   <main class="workspace">
     <section class="panel"><h2 id="formTitle">Настройки видео</h2>
@@ -65,6 +79,49 @@ $("lang").addEventListener("change",e=>setLanguage(e.target.value));
 $("prompt").addEventListener("input",()=>{$("counter").textContent=$("prompt").value.length+" / 1200";});
 
 let estimate=null, pendingPayload=null, polling=false;
+let accountUser=null;
+async function accountRequest(path, options={}) {
+  const response=await fetch(path,{credentials:"same-origin",...options});
+  const data=await response.json();
+  if(!response.ok) throw new Error(data.error||"Request failed");
+  return data;
+}
+function renderAccount(){
+  $("authControls").hidden=!!accountUser;
+  $("signedControls").hidden=!accountUser;
+  $("signedEmail").textContent=accountUser?accountUser.email:"";
+}
+async function loadHistory(){
+  if(!accountUser)return;
+  try{
+    const data=await accountRequest("/api/generations");
+    $("history").innerHTML="";
+    if(!data.generations.length){$("history").textContent="История пока пуста.";return;}
+    for(const job of data.generations){
+      const item=document.createElement("div");item.className="history-item";
+      item.textContent=new Date(job.createdAt).toLocaleString()+" · "+job.id+" · "+(job.providerTaskId?"задача отправлена":"");
+      $("history").appendChild(item);
+    }
+  }catch(error){$("accountMessage").textContent=error.message;}
+}
+async function syncAccount(){
+  try{const data=await accountRequest("/api/me");accountUser=data.user;$("accountMessage").textContent="Вы вошли в аккаунт.";renderAccount();await loadHistory();}
+  catch{accountUser=null;renderAccount();}
+}
+async function authenticate(mode){
+  try{
+    const data=await accountRequest("/api/auth/"+mode,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});
+    accountUser=data.user;$("accountMessage").textContent="Успешный вход.";renderAccount();await loadHistory();
+  }catch(error){$("accountMessage").textContent=error.message;}
+}
+$("loginBtn").addEventListener("click",()=>authenticate("login"));
+$("registerBtn").addEventListener("click",()=>authenticate("register"));
+$("refreshHistory").addEventListener("click",loadHistory);
+$("logoutBtn").addEventListener("click",async()=>{
+  try{await accountRequest("/api/auth/logout",{method:"POST"});accountUser=null;$("history").textContent="";$("accountMessage").textContent="Вы вышли из аккаунта.";renderAccount();}
+  catch(error){$("accountMessage").textContent=error.message;}
+});
+syncAccount();
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function resetEstimate(){estimate=null;pendingPayload=null;$("generate").textContent=copy[lang].generate;}
 for(const id of ["prompt","ratio","duration","style","quality"])$(id).addEventListener(id==="prompt"?"input":"change",resetEstimate);
