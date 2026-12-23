@@ -1,11 +1,13 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
+import { createJobStore } from "./job-store.js";
 import { validateGeneration } from "./validation.js";
 import { submitGeneration, getGenerationStatus, isProviderConfigured, estimateGenerationCost } from "./provider.js";
 
-// Development-only registry. Restarting the process clears this map; use a database before deployment.
-const generationJobs = new Map();
+// Persistent local metadata store. Use a managed database for multi-instance production.
+const generationJobs = createJobStore();
+await generationJobs.init();
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "127.0.0.1";
@@ -108,7 +110,7 @@ const server = createServer(async (request, response) => {
   if (request.method === "GET" && statusMatch) {
     const job = generationJobs.get(statusMatch[1]);
     if (!job) {
-      sendJson(response, 404, { error: "Generation not found in this server session." });
+      sendJson(response, 404, { error: "Generation not found." });
       return;
     }
     try {
@@ -142,7 +144,7 @@ const server = createServer(async (request, response) => {
       // A paid request is submitted only when the server has a provider key.
       const result = await submitGeneration(validation.value);
       const id = randomUUID();
-      generationJobs.set(id, { providerTaskId: result.providerTaskId, createdAt: new Date().toISOString() });
+      await generationJobs.create(id, { providerTaskId: result.providerTaskId, createdAt: new Date().toISOString() });
       sendJson(response, 202, {
         id,
         provider: result.provider,
