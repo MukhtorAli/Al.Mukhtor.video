@@ -26,3 +26,30 @@ test("estimates cost using duration and configured per-second rate", () => {
     else process.env.RUNWAY_PRICE_PER_SECOND_USD = previous;
   }
 });
+
+test("retrieves task status without exposing temporary output URLs", async () => {
+  const previousKey = process.env.RUNWAYML_API_SECRET;
+  const previousFetch = globalThis.fetch;
+  process.env.RUNWAYML_API_SECRET = "test-key";
+  globalThis.fetch = async (url, options) => {
+    assert.match(String(url), /\/v1\/tasks\/task-123$/);
+    assert.equal(options.headers["X-Runway-Version"], "2024-11-06");
+    return new Response(JSON.stringify({
+      id: "task-123",
+      status: "SUCCEEDED",
+      createdAt: "2026-12-23T00:00:00.000Z",
+      output: ["https://temporary.example/video.mp4"]
+    }), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  try {
+    const { getGenerationStatus } = await import("./provider.js");
+    const result = await getGenerationStatus("task-123");
+    assert.equal(result.status, "SUCCEEDED");
+    assert.equal(result.outputAvailable, true);
+    assert.equal("output" in result, false);
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousKey === undefined) delete process.env.RUNWAYML_API_SECRET;
+    else process.env.RUNWAYML_API_SECRET = previousKey;
+  }
+});
