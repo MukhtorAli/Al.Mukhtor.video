@@ -34,11 +34,13 @@ export function createMonthlyBudget({ filePath = process.env.BUDGET_STORE_PATH |
     try {
       const parsed = JSON.parse(await readFile(target, "utf8"));
       if (!parsed || !Array.isArray(parsed.reservations)) throw new Error("Budget store has invalid format.");
-      reservations = parsed.reservations.filter((item) =>
+      const valid = parsed.reservations.every((item) =>
         item && Number.isSafeInteger(item.amountCents) && item.amountCents > 0 &&
-        typeof item.jobId === "string" &&
+        typeof item.jobId === "string" && item.jobId.length > 0 &&
         (Number.isFinite(item.reservedAtMs) || Number.isFinite(Date.parse(item.reservedAt)))
       );
+      if (!valid) throw new Error("Budget store contains an invalid reservation; refusing paid requests.");
+      reservations = parsed.reservations;
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
       await persist();
@@ -56,7 +58,7 @@ export function createMonthlyBudget({ filePath = process.env.BUDGET_STORE_PATH |
     const reservedCents = reservations
       .filter((item) => {
         const timestamp = Number.isFinite(item.reservedAtMs) ? item.reservedAtMs : Date.parse(item.reservedAt);
-        return Number.isFinite(timestamp) && timestamp > currentTime - WINDOW_MS && timestamp <= currentTime;
+        return Number.isFinite(timestamp) && timestamp > currentTime - WINDOW_MS;
       })
       .reduce((sum, item) => sum + item.amountCents, 0);
     return {
