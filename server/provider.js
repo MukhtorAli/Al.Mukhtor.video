@@ -7,8 +7,10 @@
  */
 const API_BASE = "https://api.dev.runwayml.com/v1";
 const API_VERSION = "2024-11-06";
-const MODEL = process.env.RUNWAY_MODEL || "gen4.5";
-const PRICE_PER_SECOND_USD = Number(process.env.RUNWAY_PRICE_PER_SECOND_USD || 0.12);
+// Fixed server-side model and price schedule. Do not let public request data or
+// deployment environment silently select a more expensive model/rate.
+export const MODEL = "gen4.5";
+export const PRICE_PER_SECOND_USD = 0.12;
 
 const RATIOS = {
   "16:9": "1280:720",
@@ -21,11 +23,10 @@ export function isProviderConfigured() {
 }
 
 export function estimateGenerationCost(request) {
-  const rate = PRICE_PER_SECOND_USD;
-  if (!Number.isFinite(rate) || rate <= 0) {
-    throw new Error("RUNWAY_PRICE_PER_SECOND_USD must be a positive number.");
+  if (!request || ![5, 10].includes(request.duration_seconds)) {
+    throw new Error("Only 5- or 10-second Gen-4.5 requests can be priced.");
   }
-  return Number((request.duration_seconds * rate).toFixed(2));
+  return Number((request.duration_seconds * PRICE_PER_SECOND_USD).toFixed(2));
 }
 
 export async function getGenerationStatus(providerTaskId) {
