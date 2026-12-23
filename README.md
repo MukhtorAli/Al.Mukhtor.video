@@ -20,7 +20,9 @@ Responsive multilingual (Russian, Uzbek, English) frontend prototype plus a prov
 - [x] Frontend-to-backend request flow (provider remains intentionally unconfigured)
 - [ ] Deployment, production hardening, and end-to-end tests
 - [x] Provider pricing comparison and integration requirements (`docs/provider-selection.md`)
-- [x] Test that the provider boundary fails closed when no provider is configured\n- [x] Persistent monthly spending reservations with the owner-approved hard cap of $10 per rolling 30-day window\n- [x] Per-video spending ceiling defaults to $1.20; requests are rejected before contacting Runway when either cap would be exceeded
+- [x] Test that the provider boundary fails closed when no provider is configured
+- [x] Persistent monthly spending reservations with the owner-approved hard cap of $10 per rolling 30-day window
+- [x] Per-video spending ceiling defaults to $1.20; requests are rejected before contacting Runway when either cap would be exceeded
 
 ## Run locally
 
