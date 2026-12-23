@@ -9,7 +9,7 @@ Responsive multilingual (Russian, Uzbek, English) frontend prototype plus a prov
 - [x] Node.js HTTP API scaffold with health endpoint
 - [x] Request validation and automated validation tests
 - [x] Provider adapter boundary and safe environment template
-- [ ] Real video model integration (paid provider not authorized; no API key configured)
+- [x] Runway Dev adapter implemented (real requests require a private API key)
 - [ ] Persistent job queue, database, authentication, and video storage
 - [x] Frontend-to-backend request flow (provider remains intentionally unconfigured)
 - [ ] Deployment, production hardening, and end-to-end tests
@@ -42,10 +42,21 @@ Example request:
 }
 ```
 
-Until a video provider adapter is implemented and configured, `POST /api/generations` returns HTTP 503 with `VIDEO_PROVIDER_NOT_CONFIGURED`. This is intentional: the API does not create fake jobs or claim to generate videos.
+The Runway adapter is implemented. Until `RUNWAYML_API_SECRET` is configured on the server, `POST /api/generations` returns HTTP 503 with `VIDEO_PROVIDER_NOT_CONFIGURED`. Once configured, a valid request submits a paid Runway task and returns its provider task ID and an estimated cost. The API key must never be placed in frontend code or committed to GitHub. The current API does not yet persist tasks or retrieve completed video outputs.
 
 Copy `.env.example` to `.env` only for local configuration. Never commit real API keys.
 
 ## Scope and limitations
 
-This is an early development scaffold, not a deployed service. It has no production database, authentication, durable queue, video storage, or connected video model. The current health endpoint reports scaffold mode.
+This is an early development scaffold, not a deployed service. It has no production database, authentication, durable queue, video storage, or configured Runway account/key. The health endpoint reports whether a server-side provider key is present; that does not verify billing status or successful generation.
+
+
+## Runway setup (paid API)
+
+1. Create a Runway Dev account at https://dev.runway.com/ and create an API key.
+2. Store the key as `RUNWAYML_API_SECRET` in the hosting provider's private environment settings. Do not put it in GitHub or browser JavaScript.
+3. Set `RUNWAY_MODEL` and verify the current model's supported settings and price in the Runway dashboard.
+4. The current estimate defaults to $0.12 per second for Gen-4.5: 5 seconds ≈ $0.60; 10 seconds ≈ $1.20, before taxes or any additional charges. The estimate is not a guaranteed quote.
+5. The adapter sends a real paid request only when the secret exists. There is not yet a durable task-status endpoint, output download, or cost-confirmation screen; do not expose this endpoint to public users until those protections are implemented.
+
+Official docs: https://docs.dev.runwayml.com/api/ and https://dev.runwayml.com/pricing
