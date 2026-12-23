@@ -77,7 +77,12 @@ export function createMonthlyBudget({ filePath = process.env.BUDGET_STORE_PATH |
         if (typeof jobId !== "string" || !jobId) throw new Error("A job ID is required.");
         const amountCents = toCents(amountUsd);
         const existing = reservations.find((item) => item.jobId === jobId);
-        if (existing) return { ok: true, ...snapshot(), duplicate: true };
+        if (existing) {
+          if (existing.amountCents !== amountCents) {
+            throw new Error("A budget reservation cannot be reused with a different amount.");
+          }
+          return { ok: true, ...snapshot(), duplicate: true };
+        }
 
         const before = snapshot();
         if (amountCents > limitCents - Math.round(before.reservedUsd * 100)) {
