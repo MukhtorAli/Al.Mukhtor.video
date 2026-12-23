@@ -1,0 +1,53 @@
+# PostgreSQL migration notes
+
+These migrations are prepared source files. They have **not** been applied to a live database, and the current Node.js server still uses local JSON files. Do not describe PostgreSQL as connected until a database is provisioned, migrations are applied, and integration tests pass.
+
+## Apply order
+
+Run with a dedicated migration-owner connection:
+
+1. `db/migrations/0001_initial_schema.sql`
+2. `db/migrations/0002_enable_row_level_security.sql`
+
+Take a backup before applying migrations to any database that contains data.
+
+## Runtime role
+
+Create a separate application role. It must not be a superuser, must not have `BYPASSRLS`, and must not own the protected tables. Grant only the required table and sequence privileges. Keep the migration-owner credentials out of the application runtime.
+
+The policies use the transaction-local PostgreSQL setting `app.user_id`. The application must derive this UUID from a validated server-side session, never from a request body, query parameter, or browser-controlled header.
+
+## Required query pattern
+
+Every protected operation must run in a database transaction. After validating the session on the server, set the authenticated user ID locally in that same transaction, then perform the query:
+
+```sql
+BEGIN;
+SELECT set_config('app.user_id', $1, true);
+SELECT id, prompt, status, created_at
+FROM generation_jobs
+ORDER BY created_at DESC;
+COMMIT;
+```
+
+The third argument to `set_config` is `true`, making the setting transaction-local so it does not leak to the next pooled connection user. Do not run protected queries outside that transaction. If no valid user ID is set, the policies return no rows and reject writes.
+
+## Registration and login
+
+- Registration must generate the user UUID server-side, set that UUID as the transaction-local `app.user_id`, then insert the new user in the same transaction.
+- Login should locate the account through a narrowly scoped authentication procedure or a separate tightly controlled authentication connection. Do not weaken the normal per-user RLS policy with a broad anonymous read grant.
+- Session creation, revocation, and lookup must use the authenticated user's transaction context. Store only a cryptographic hash of the opaque session token.
+- The current JSON auth store must not be treated as PostgreSQL-backed authentication.
+
+## Verification checklist before switching the application
+
+- [ ] Provision PostgreSQL and a least-privilege runtime role with no `BYPASSRLS`.
+- [ ] Apply both migrations and record their versions.
+- [ ] Verify user A cannot select, update, or delete user B's sessions or generation jobs.
+- [ ] Verify missing or empty `app.user_id` returns no protected rows and rejects inserts.
+- [ ] Verify a pooled connection does not retain the prior transaction's user ID.
+- [ ] Verify audit events are append-only for the runtime role.
+- [ ] Implement and test a transaction wrapper in the Node.js server.
+- [ ] Replace local JSON auth/job stores and test restart and concurrent requests against PostgreSQL.
+
+RLS is defense in depth, not a replacement for server-side authorization checks. The Node.js application must continue to verify that the authenticated user owns the requested job.
