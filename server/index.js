@@ -77,6 +77,10 @@ async function readJson(request) {
 
 const server = createServer(async (request, response) => {
   const origin = request.headers.origin;
+  if (origin && ALLOWED_ORIGIN && origin !== ALLOWED_ORIGIN) {
+    sendJson(response, 403, { error: "Request origin is not allowed.", code: "ORIGIN_NOT_ALLOWED" });
+    return;
+  }
   if (origin && ALLOWED_ORIGIN && origin === ALLOWED_ORIGIN) {
     response.setHeader("access-control-allow-origin", ALLOWED_ORIGIN);
     response.setHeader("vary", "Origin");
