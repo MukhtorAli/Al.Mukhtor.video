@@ -1,12 +1,77 @@
 /**
- * Provider boundary for a future video model integration.
+ * Runway Dev video provider adapter.
  *
- * No provider is selected and no API key is required by this scaffold.
- * Implement submitGeneration() for the chosen provider only after its
- * pricing, terms, API contract, and credentials have been approved.
+ * Configure RUNWAYML_API_SECRET on the server only. Never expose it to the
+ * browser or commit it to source control. The adapter submits a real paid task
+ * only when a key is present; otherwise it fails closed.
  */
-export async function submitGeneration(_request) {
-  const error = new Error("VIDEO_PROVIDER_NOT_CONFIGURED");
-  error.code = "VIDEO_PROVIDER_NOT_CONFIGURED";
-  throw error;
+const API_BASE = "https://api.dev.runwayml.com/v1";
+const API_VERSION = "2024-11-06";
+const MODEL = process.env.RUNWAY_MODEL || "gen4.5";
+const PRICE_PER_SECOND_USD = Number(process.env.RUNWAY_PRICE_PER_SECOND_USD || 0.12);
+
+const RATIOS = {
+  "16:9": "1280:720",
+  "9:16": "720:1280",
+  "1:1": "960:960"
+};
+
+export function isProviderConfigured() {
+  return Boolean(process.env.RUNWAYML_API_SECRET);
+}
+
+export function estimateGenerationCost(request) {
+  const rate = PRICE_PER_SECOND_USD;
+  if (!Number.isFinite(rate) || rate <= 0) {
+    throw new Error("RUNWAY_PRICE_PER_SECOND_USD must be a positive number.");
+  }
+  return Number((request.duration_seconds * rate).toFixed(2));
+}
+
+export async function submitGeneration(request) {
+  const apiKey = process.env.RUNWAYML_API_SECRET;
+  if (!apiKey) {
+    const error = new Error("VIDEO_PROVIDER_NOT_CONFIGURED");
+    error.code = "VIDEO_PROVIDER_NOT_CONFIGURED";
+    throw error;
+  }
+
+  const promptText = `${request.style} style. ${request.prompt}`;
+  const response = await fetch(`${API_BASE}/text_to_video`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${apiKey}`,
+      "content-type": "application/json",
+      "X-Runway-Version": API_VERSION
+    },
+    body: JSON.stringify({
+      model: MODEL,
+      promptText,
+      ratio: RATIOS[request.aspect_ratio],
+      duration: request.duration_seconds
+    }),
+    signal: AbortSignal.timeout(30_000)
+  });
+
+  if (!response.ok) {
+    const error = new Error("Video provider rejected the generation request.");
+    error.code = response.status === 429 ? "VIDEO_PROVIDER_RATE_LIMITED" : "VIDEO_PROVIDER_ERROR";
+    error.status = response.status === 429 ? 429 : 502;
+    throw error;
+  }
+
+  const task = await response.json();
+  if (!task || typeof task.id !== "string" || !task.id) {
+    const error = new Error("Video provider returned an invalid task response.");
+    error.code = "VIDEO_PROVIDER_INVALID_RESPONSE";
+    error.status = 502;
+    throw error;
+  }
+
+  return {
+    provider: "runway",
+    providerTaskId: task.id,
+    estimatedCostUsd: estimateGenerationCost(request),
+    status: "submitted"
+  };
 }
