@@ -76,7 +76,12 @@ export function createPostgresAuthStore(pool, { now = () => Date.now() } = {}) {
 
   async function login(emailInput, password) {
     const email = normalizeEmail(emailInput);
-    if (typeof password !== "string") return { error: "Email or password is incorrect." };
+    // Match registration limits before doing database or scrypt work. This
+    // bounds attacker-controlled password input and avoids needless lookups.
+    if (!EMAIL_RE.test(email) || email.length > 254 ||
+        typeof password !== "string" || password.length < 12 || password.length > 128) {
+      return { error: "Email or password is incorrect." };
+    }
     const user = await lookupPostgresUser(pool, email);
     if (!user) return { error: "Email or password is incorrect." };
 
