@@ -1,0 +1,120 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createPostgresAuthStore } from "./postgres-auth-store.js";
+
+function fakePool({ lookupRows = [], sessionRows = [], userRows = [] } = {}) {
+  const calls = [];
+  const pool = {
+    calls,
+    async query(sql, params) {
+      calls.push({ scope: "pool", sql, params });
+      if (sql.includes("auth_lookup_user")) return { rows: lookupRows };
+      if (sql.includes("auth_resolve_session")) return { rows: sessionRows };
+      throw new Error("Unexpected pool query");
+    },
+    async connect() {
+      return {
+        async query(sql, params) {
+          calls.push({ scope: "client", sql, params });
+          if (sql === "BEGIN" || sql === "COMMIT" || sql === "ROLLBACK") return { rows: [] };
+          if (sql.includes("SELECT set_config")) return { rows: [] };
+          if (sql.includes("SELECT id, email FROM public.users")) return { rows: userRows };
+          return { rows: [] };
+        },
+        release() { calls.push({ scope: "client", sql: "RELEASE" }); }
+      };
+    }
+  };
+  return pool;
+}
+
+const user = {
+  user_id: "a1b2c3d4-e5f6-4789-8abc-1234567890ab",
+  email: "person@example.com",
+  password_salt: "0123456789abcdef0123456789abcdef",
+  password_hash: "0".repeat(128)
+};
+
+test("rejects a missing pool", () => {
+  assert.throws(() => createPostgresAuthStore(null), /PostgreSQL pool/);
+});
+
+test("registration validates input before database access", async () => {
+  const pool = fakePool();
+  const auth = createPostgresAuthStore(pool);
+  assert.deepEqual(await auth.register("bad", "long-enough-password"), { error: "Enter a valid email address." });
+  assert.deepEqual(await auth.register("person@example.com", "short"), { error: "Password must contain 12–128 characters." });
+  assert.equal(pool.calls.length, 0);
+});
+
+test("registration checks duplicate email and uses a user-scoped transaction for insert", async () => {
+  const existingPool = fakePool({ lookupRows: [user] });
+  const existingAuth = createPostgresAuthStore(existingPool);
+  const duplicate = await existingAuth.register("PERSON@example.com", "long-enough-password");
+  assert.match(duplicate.error, /already exists/);
+  assert.equal(existingPool.calls.length, 1);
+
+  const pool = fakePool();
+  const auth = createPostgresAuthStore(pool);
+  const result = await auth.register(" Person@Example.com ", "long-enough-password");
+  assert.match(result.user.id, /^[0-9a-f-]{36}$/i);
+  assert.equal(result.user.email, "person@example.com");
+  const insert = pool.calls.find((call) => call.sql?.startsWith("INSERT INTO public.users"));
+  assert.ok(insert);
+  assert.equal(insert.params[2], "person@example.com");
+  assert.equal(insert.params[4].length, 128);
+  assert.ok(pool.calls.some((call) => call.sql === "COMMIT"));
+  assert.ok(pool.calls.some((call) => call.sql === "RELEASE"));
+});
+
+test("login verifies the stored scrypt hash and returns a generic failure", async () => {
+  const pool = fakePool({ lookupRows: [user] });
+  const auth = createPostgresAuthStore(pool);
+  assert.deepEqual(await auth.login("person@example.com", "wrong-password"), {
+    error: "Email or password is incorrect."
+  });
+});
+
+test("session creation stores only a token digest in an RLS transaction", async () => {
+  const pool = fakePool();
+  const auth = createPostgresAuthStore(pool, { now: () => 1_800_000_000_000 });
+  const token = await auth.createSession(user.user_id);
+  assert.match(token, /^[A-Za-z0-9_-]{43}$/);
+  const insert = pool.calls.find((call) => call.sql?.startsWith("INSERT INTO public.sessions"));
+  assert.ok(insert);
+  assert.equal(insert.params[1], user.user_id);
+  assert.notEqual(insert.params[2], token);
+  assert.equal(insert.params[2].length, 64);
+  assert.ok(pool.calls.some((call) => call.sql === "COMMIT"));
+});
+
+test("session resolution loads only the matching user under RLS context", async () => {
+  const pool = fakePool({
+    sessionRows: [{ user_id: user.user_id }],
+    userRows: [{ id: user.user_id, email: user.email }]
+  });
+  const auth = createPostgresAuthStore(pool);
+  const token = "A".repeat(43);
+  assert.deepEqual(await auth.getUserForToken(token), { id: user.user_id, email: user.email });
+  assert.ok(pool.calls.some((call) => call.sql?.includes("SELECT set_config")));
+  assert.ok(pool.calls.some((call) => call.sql?.includes("SELECT id, email FROM public.users")));
+});
+
+test("invalid session tokens do not access the database", async () => {
+  const pool = fakePool();
+  const auth = createPostgresAuthStore(pool);
+  assert.equal(await auth.getUserForToken("invalid"), null);
+  await auth.revokeSession("invalid");
+  assert.equal(pool.calls.length, 0);
+});
+
+test("revocation is user-scoped and parameterized", async () => {
+  const pool = fakePool({ sessionRows: [{ user_id: user.user_id }] });
+  const auth = createPostgresAuthStore(pool);
+  await auth.revokeSession("A".repeat(43));
+  const update = pool.calls.find((call) => call.sql?.startsWith("UPDATE public.sessions"));
+  assert.ok(update);
+  assert.equal(update.params[0], user.user_id);
+  assert.equal(update.params[1].length, 64);
+  assert.ok(pool.calls.some((call) => call.sql === "COMMIT"));
+});
