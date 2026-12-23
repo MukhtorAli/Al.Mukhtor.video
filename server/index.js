@@ -118,7 +118,7 @@ const server = createServer(async (request, response) => {
       providerConfigured: isProviderConfigured(),
       spendingLimitConfigured: Number.isFinite(MAX_GENERATION_COST_USD) && MAX_GENERATION_COST_USD > 0,
       provider: "runway",
-      mode: isProviderConfigured() ? "provider-ready" : "awaiting-api-key"
+      mode: !isProviderConfigured() ? "awaiting-api-key" : !Number.isFinite(MAX_GENERATION_COST_USD) || MAX_GENERATION_COST_USD <= 0 ? "awaiting-per-job-spending-limit" : "paid-generation-enabled"
     });
     return;
   }
