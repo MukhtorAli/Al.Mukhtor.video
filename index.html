@@ -167,11 +167,12 @@ $("generate").addEventListener("click",async()=>{
       estimate=result;pendingPayload=payload;
       $("previewHeadline").textContent=lang==="ru"?"Подтвердите стоимость":lang==="uz"?"Narxni tasdiqlang":"Confirm estimated cost";
       $("previewText").textContent=(lang==="ru"?"Модель: ":"Model: ")+result.model+" · "+(lang==="ru"?"примерная стоимость: ":"taxminiy narx: ")+ "$"+Number(result.estimatedCostUsd).toFixed(2)+" USD. "+(lang==="ru"?"Это предварительная оценка, не списание.":"Bu taxminiy narx, hali to‘lov olinmaydi.");
-      $("status").textContent=result.configured?(lang==="ru"?"Повторно нажмите кнопку, чтобы отправить платный запрос.":"Pullik so‘rov yuborish uchun tugmani yana bosing."):(lang==="ru"?"API-ключ не настроен. Оплата не будет произведена.":"API kaliti sozlanmagan. To‘lov olinmaydi.");
+      $("status").textContent=!result.configured?(lang==="ru"?"API-ключ не настроен. Оплата не будет произведена.":"API kaliti sozlanmagan. To‘lov olinmaydi."):!result.spendingLimitConfigured?(lang==="ru"?"Лимит расходов на один ролик не настроен. Оплата отключена.":"Bitta video uchun xarajat limiti sozlanmagan. To‘lov o‘chirilgan."):(lang==="ru"?"Повторно нажмите кнопку, чтобы отправить платный запрос.":"Pullik so‘rov yuborish uchun tugmani yana bosing.");
       $("generate").textContent=lang==="ru"?"Подтвердить и отправить":lang==="uz"?"Tasdiqlash va yuborish":"Confirm and submit";
       return;
     }
     if(!estimate.configured)throw new Error(lang==="ru"?"Runway API-ключ не подключён.":"Runway API kaliti ulanmagan.");
+    if(!estimate.spendingLimitConfigured)throw new Error(lang==="ru"?"Лимит расходов на один ролик не настроен. Платная генерация отключена.":"Bitta video uchun xarajat limiti sozlanmagan. Pullik generatsiya o‘chirilgan.");
     if(JSON.stringify(payload)!==JSON.stringify(pendingPayload))throw new Error(lang==="ru"?"Настройки изменились. Сначала пересчитайте стоимость.":"Sozlamalar o‘zgardi. Avval narxni qayta hisoblang.");
     $("generate").textContent=lang==="ru"?"Отправка...":"Sending...";
     const response=await fetch("/api/generations",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});
