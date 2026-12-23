@@ -1,6 +1,6 @@
 import { withUserDb } from "./db.js";
 
-const ALLOWED_STATUSES = new Set(["queued", "submitted", "processing", "succeeded", "failed", "canceled"]);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;\nconst ALLOWED_STATUSES = new Set(["queued", "submitted", "processing", "succeeded", "failed", "canceled"]);
 
 function requiredString(value, name, maximum = 20_000) {
   if (typeof value !== "string" || value.length === 0 || value.length > maximum) {
