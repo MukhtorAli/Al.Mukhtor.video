@@ -16,6 +16,7 @@ export function createAuthStore(filePath = process.env.AUTH_STORE_PATH || new UR
   let users = [];
   let sessions = [];
   let queue = Promise.resolve();
+  let registrationQueue = Promise.resolve();
 
   async function persist() {
     const directory = target instanceof URL ? new URL(".", target) : dirname(target);
@@ -46,18 +47,28 @@ export function createAuthStore(filePath = process.env.AUTH_STORE_PATH || new UR
     return (await scrypt(password, salt, 64)).toString("hex");
   }
 
-  async function register(emailInput, password) {
-    const email = typeof emailInput === "string" ? emailInput.trim().toLowerCase() : "";
-    if (!EMAIL_RE.test(email) || email.length > 254) return { error: "Enter a valid email address." };
-    if (typeof password !== "string" || password.length < 12 || password.length > 128) {
-      return { error: "Password must contain 12–128 characters." };
-    }
-    if (users.some((user) => user.email === email)) return { error: "An account with this email already exists." };
-    const salt = randomBytes(16).toString("hex");
-    const user = { id: randomUUID(), email, salt, passwordHash: await passwordHash(password, salt), createdAt: new Date().toISOString() };
-    users.push(user);
-    await save();
-    return { user: { id: user.id, email: user.email } };
+  function register(emailInput, password) {
+    // Serialize registrations so concurrent requests cannot create duplicate accounts.
+    const operation = registrationQueue.then(async () => {
+      const email = typeof emailInput === "string" ? emailInput.trim().toLowerCase() : "";
+      if (!EMAIL_RE.test(email) || email.length > 254) return { error: "Enter a valid email address." };
+      if (typeof password !== "string" || password.length < 12 || password.length > 128) {
+        return { error: "Password must contain 12–128 characters." };
+      }
+      if (users.some((user) => user.email === email)) return { error: "An account with this email already exists." };
+      const salt = randomBytes(16).toString("hex");
+      const user = { id: randomUUID(), email, salt, passwordHash: await passwordHash(password, salt), createdAt: new Date().toISOString() };
+      users.push(user);
+      try {
+        await save();
+      } catch (error) {
+        users = users.filter((item) => item.id !== user.id);
+        throw error;
+      }
+      return { user: { id: user.id, email: user.email } };
+    });
+    registrationQueue = operation.then(() => undefined, () => undefined);
+    return operation;
   }
 
   async function login(emailInput, password) {
