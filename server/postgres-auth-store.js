@@ -14,7 +14,7 @@ import {
 
 const scrypt = promisify(scryptCallback);
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const EMAIL_RE = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function digest(value) {
   return createHash("sha256").update(value).digest("hex");

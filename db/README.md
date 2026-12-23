@@ -67,15 +67,3 @@ RLS is defense in depth, not a replacement for server-side authorization checks.
 `0003_transactional_budget_reservations.sql` adds a project-wide rolling 30-day reservation ledger. Amounts are stored as integer cents, and a PostgreSQL transaction advisory lock serializes reservations across users and application instances. The cap is fixed in the function at 1000 cents (USD 10.00); raising it requires a new migration and renewed owner approval. The function checks that `p_user_id` matches the transaction-local `app.user_id`, rejects mismatched idempotency reuse, and reserves before a provider request. The runtime role should receive EXECUTE on the function only, with no direct privileges on `budget_reservations`.
 
 This migration is prepared source code only. It has not been applied or integration-tested against a live PostgreSQL server. The current Node.js server still uses its single-process JSON budget ledger; this SQL function is not yet called by the API. Do not enable paid generation or multiple server instances on the strength of this migration alone.
-
-## PostgreSQL pool configuration
-
-The application currently does not instantiate a PostgreSQL pool in the HTTP server. The pure configuration helper in `server/postgres-pool.js` validates `DATABASE_URL`, bounded pool sizes/timeouts, and TLS policy before a future adapter can construct a pool using the `pg` package. Production requires TLS with certificate verification enabled. This helper does not prove connectivity, apply migrations, or enable PostgreSQL-backed routes. Do not remove the production fail-closed runtime gate until the driver, repositories, live database, migrations, and integration/security tests are in place.
-
-Environment settings:
-- `DATABASE_URL`: PostgreSQL connection URL (required to construct a pool).
-- `DATABASE_SSL`: `disable` for local development, `require` or `verify-full` for TLS; production rejects `disable`.
-- `PG_POOL_MAX`: 1–50, default 10.
-- `PG_IDLE_TIMEOUT_MS`: 1–300000, default 30000.
-- `PG_CONNECTION_TIMEOUT_MS`: 1–60000, default 5000.
-
