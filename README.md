@@ -1,5 +1,7 @@
 # AI Video Generator
 
+[![CI](https://github.com/MukhtorAli/Al.Mukhtor.video/actions/workflows/ci.yml/badge.svg)](https://github.com/MukhtorAli/Al.Mukhtor.video/actions/workflows/ci.yml)
+
 Responsive multilingual (Russian, Uzbek, English) frontend prototype plus a provider-neutral Node.js API scaffold.
 
 ## Current status
