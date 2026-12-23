@@ -18,7 +18,7 @@ function fakePool({ rows = [] } = {}) {
       return {
         async query(sql, params) {
           calls.push({ sql, params });
-          if (sql === "INSERT INTO public.generation_jobs" || sql.includes("FROM public.generation_jobs")) {
+          if (sql.includes("INSERT INTO public.generation_jobs") || sql.includes("FROM public.generation_jobs")) {
             return { rows };
           }
           return { rows: [] };
@@ -37,7 +37,7 @@ test("requires a PostgreSQL pool", () => {
 test("validates job fields before opening a database transaction", async () => {
   const pool = fakePool();
   const store = createPostgresJobStore(pool);
-  await assert.rejects(store.create("job-1", JOB), /Job ID/);
+  await assert.rejects(store.create("job-1", JOB), /Job ID must be a UUID/);
   await assert.rejects(store.create("123e4567-e89b-42d3-a456-426614174000", { ...JOB, duration_seconds: 8 }), /duration/);
   assert.equal(pool.calls.length, 0);
 });
