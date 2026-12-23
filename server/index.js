@@ -14,7 +14,7 @@ await generationJobs.init();
 const authStore = createAuthStore();
 await authStore.init();
 const authRateLimiter = createAuthRateLimiter();
-// Owner-approved hard cap: never raise above USD 10 per UTC month without renewed approval.
+// Owner-approved hard cap: never raise above USD 10 per rolling 30-day window without renewed approval.
 const monthlyBudget = createMonthlyBudget({ limitUsd: 10 });
 await monthlyBudget.init();
 
@@ -246,7 +246,7 @@ const server = createServer(async (request, response) => {
       }
 
       // Reserve the estimated maximum before contacting Runway. Reservations are
-      // intentionally conservative and remain counted for this UTC month.
+      // intentionally conservative and remain counted for 30 days.
       const id = randomUUID();
       const reservation = await monthlyBudget.reserve(id, estimatedCostUsd);
       if (!reservation.ok) {
