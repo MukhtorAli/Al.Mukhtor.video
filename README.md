@@ -10,7 +10,8 @@ Responsive multilingual (Russian, Uzbek, English) frontend prototype plus a prov
 - [x] Request validation and automated validation tests
 - [x] Provider adapter boundary and safe environment template
 - [x] Runway Dev adapter implemented (real requests require a private API key)
-- [x] Development-session task registry and Runway status polling endpoint\n- [ ] Persistent job queue, database, authentication, and video storage
+- [x] Development-session task registry and Runway status polling endpoint
+- [ ] Persistent job queue, database, authentication, and video storage
 - [x] Frontend-to-backend request flow (provider remains intentionally unconfigured)
 - [ ] Deployment, production hardening, and end-to-end tests
 - [x] Provider pricing comparison and integration requirements (`docs/provider-selection.md`)
@@ -28,7 +29,8 @@ npm start
 The app and API are served together at `http://127.0.0.1:3000` by default. Open that address in your browser after running `npm start`.
 
 - Health check: `GET /api/health`
-- Generation contract: `POST /api/generations`\n- Task status: `GET /api/generations/:id` (only for jobs submitted during the current server process)
+- Generation contract: `POST /api/generations`
+- Task status: `GET /api/generations/:id` (only for jobs submitted during the current server process)
 
 Example request:
 
@@ -42,7 +44,7 @@ Example request:
 }
 ```
 
-The Runway adapter is implemented. Until `RUNWAYML_API_SECRET` is configured on the server, `POST /api/generations` returns HTTP 503 with `VIDEO_PROVIDER_NOT_CONFIGURED`. Once configured, a valid request submits a paid Runway task and returns its provider task ID and an estimated cost. The API key must never be placed in frontend code or committed to GitHub. The status endpoint polls Runway and reports task state. Its job registry is in memory only: restarting the server loses the mapping. Runway output URLs are temporary (typically 24–48 hours) and are deliberately not exposed to the browser; private durable video storage is still required.
+The Runway adapter is implemented. Until `RUNWAYML_API_SECRET` is configured on the server, `POST /api/generations` returns HTTP 503 with `VIDEO_PROVIDER_NOT_CONFIGURED`. Once configured, a valid request submits a paid Runway task and returns an internal job ID and an estimated cost. The API key must never be placed in frontend code or committed to GitHub. The `POST /api/estimate` endpoint calculates an estimate without creating a paid task. The frontend requires a second explicit click before submitting a paid generation request. The status endpoint polls Runway and reports task state. Its job registry is in memory only: restarting the server loses the mapping. Runway output URLs are temporary (typically 24–48 hours) and are deliberately not exposed to the browser; private durable video storage is still required.
 
 Copy `.env.example` to `.env` only for local configuration. Never commit real API keys.
 
