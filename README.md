@@ -11,7 +11,8 @@ Responsive multilingual (Russian, Uzbek, English) frontend prototype plus a prov
 - [x] Provider adapter boundary and safe environment template
 - [x] Runway Dev adapter implemented (real requests require a private API key)
 - [x] Development-session task registry and Runway status polling endpoint
-- [ ] Persistent job queue, database, authentication, and video storage
+- [x] Persistent local job metadata store (single-instance development; not a production database)
+- [ ] Durable queue, managed database, authentication, and video storage
 - [x] Frontend-to-backend request flow (provider remains intentionally unconfigured)
 - [ ] Deployment, production hardening, and end-to-end tests
 - [x] Provider pricing comparison and integration requirements (`docs/provider-selection.md`)
@@ -30,7 +31,7 @@ The app and API are served together at `http://127.0.0.1:3000` by default. Open 
 
 - Health check: `GET /api/health`
 - Generation contract: `POST /api/generations`
-- Task status: `GET /api/generations/:id` (only for jobs submitted during the current server process)
+- Task status: `GET /api/generations/:id` (for jobs recorded in the local job store)
 
 Example request:
 
@@ -44,7 +45,7 @@ Example request:
 }
 ```
 
-The Runway adapter is implemented. Until `RUNWAYML_API_SECRET` is configured on the server, `POST /api/generations` returns HTTP 503 with `VIDEO_PROVIDER_NOT_CONFIGURED`. Once configured, a valid request submits a paid Runway task and returns an internal job ID and an estimated cost. The API key must never be placed in frontend code or committed to GitHub. The `POST /api/estimate` endpoint calculates an estimate without creating a paid task. The frontend requires a second explicit click before submitting a paid generation request. The status endpoint polls Runway and reports task state. Its job registry is in memory only: restarting the server loses the mapping. Runway output URLs are temporary (typically 24–48 hours) and are deliberately not exposed to the browser; private durable video storage is still required.
+The Runway adapter is implemented. Until `RUNWAYML_API_SECRET` is configured on the server, `POST /api/generations` returns HTTP 503 with `VIDEO_PROVIDER_NOT_CONFIGURED`. Once configured, a valid request submits a paid Runway task and returns an internal job ID and an estimated cost. The API key must never be placed in frontend code or committed to GitHub. The `POST /api/estimate` endpoint calculates an estimate without creating a paid task. The frontend requires a second explicit click before submitting a paid generation request. The status endpoint polls Runway and reports task state. Job metadata is now written atomically to `data/jobs.json` and survives a process restart on the same persistent disk. This local JSON store is a single-instance development bridge, not a production database: it does not coordinate multiple server instances and should be replaced with managed PostgreSQL before scaling. Runway output URLs are temporary (typically 24–48 hours) and are deliberately not exposed to the browser; private durable video storage is still required.
 
 Copy `.env.example` to `.env` only for local configuration. Never commit real API keys.
 
@@ -59,6 +60,6 @@ This is an early development scaffold, not a deployed service. It has no product
 2. Store the key as `RUNWAYML_API_SECRET` in the hosting provider's private environment settings. Do not put it in GitHub or browser JavaScript.
 3. Set `RUNWAY_MODEL` and verify the current model's supported settings and price in the Runway dashboard.
 4. The current estimate defaults to $0.12 per second for Gen-4.5: 5 seconds ≈ $0.60; 10 seconds ≈ $1.20, before taxes or any additional charges. The estimate is not a guaranteed quote.
-5. The adapter sends a real paid request only when the secret exists. The task-status endpoint currently uses an in-memory development registry. There is not yet durable history, output download/private storage, user authentication, per-user quotas, or a cost-confirmation screen; do not expose this endpoint to public users until those protections are implemented.
+5. The adapter sends a real paid request only when the secret exists. The task-status endpoint uses a local JSON metadata store. There is not yet a managed database, output download/private storage, user authentication, per-user quotas, or production abuse protection; do not expose this endpoint to public users until those protections are implemented.
 
 Official docs: https://docs.dev.runwayml.com/api/ and https://dev.runwayml.com/pricing
