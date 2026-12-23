@@ -47,7 +47,7 @@ The third argument to `set_config` is `true`, making the setting transaction-loc
 - [ ] Verify missing or empty `app.user_id` returns no protected rows and rejects inserts.
 - [ ] Verify a pooled connection does not retain the prior transaction's user ID.
 - [ ] Verify audit events are append-only for the runtime role.
-- [ ] Implement and test a transaction wrapper in the Node.js server.
+- [x] Implement and unit-test the transaction wrapper in `server/db.js` (injected pool; not wired to the running server yet).
 - [ ] Replace local JSON auth/job stores and test restart and concurrent requests against PostgreSQL.
 
-RLS is defense in depth, not a replacement for server-side authorization checks. The Node.js application must continue to verify that the authenticated user owns the requested job.
+RLS is defense in depth, not a replacement for server-side authorization checks. The Node.js application must continue to verify that the authenticated user owns the requested job. `server/db.js` provides `withUserDb(pool, userId, callback)`, which begins a transaction, sets `app.user_id` with transaction-local `set_config`, commits or rolls back, and always releases the pooled client. It is unit-tested with a fake pool but is not yet connected to a PostgreSQL instance or used by the current JSON-backed server.
