@@ -80,7 +80,7 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
-END $;
+END $$;
 COMMIT;
 
 -- A pooled connection must not retain A's identity after transaction end.
