@@ -78,3 +78,25 @@ test("rejects reuse of a reservation ID with a different amount", async () => {
     assert.equal(budget.getUsage().reservedUsd, 2);
   });
 });
+
+test("fails closed instead of discarding malformed persisted reservations", async () => {
+  await withBudget(async (filePath) => {
+    const { writeFile } = await import("node:fs/promises");
+    await writeFile(filePath, JSON.stringify({
+      reservations: [{ jobId: "broken", amountCents: -100, reservedAt: "not-a-date" }]
+    }));
+    const budget = createMonthlyBudget({ filePath, limitUsd: 10 });
+    await assert.rejects(() => budget.init(), /invalid reservation/);
+  });
+});
+
+test("counts future-dated reservations conservatively", async () => {
+  await withBudget(async (filePath) => {
+    let now = Date.parse("2026-12-23T00:00:00.000Z");
+    const budget = createMonthlyBudget({ filePath, limitUsd: 10, now: () => now });
+    await budget.init();
+    await budget.reserve("future-job", 4);
+    now -= 60 * 60 * 1000;
+    assert.equal(budget.getUsage().reservedUsd, 4);
+  });
+});
