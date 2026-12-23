@@ -35,9 +35,9 @@ export function createMonthlyBudget({ filePath = process.env.BUDGET_STORE_PATH |
       const parsed = JSON.parse(await readFile(target, "utf8"));
       if (!parsed || !Array.isArray(parsed.reservations)) throw new Error("Budget store has invalid format.");
       reservations = parsed.reservations.filter((item) =>
-        item && /^\d{4}-\d{2}$/.test(item.month) &&
-        Number.isSafeInteger(item.amountCents) && item.amountCents > 0 &&
-        typeof item.jobId === "string"
+        item && Number.isSafeInteger(item.amountCents) && item.amountCents > 0 &&
+        typeof item.jobId === "string" &&
+        (Number.isFinite(item.reservedAtMs) || Number.isFinite(Date.parse(item.reservedAt)))
       );
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
