@@ -2,7 +2,7 @@
 
 ## Decision
 
-**Do not connect a paid provider yet.** The project owner has not approved a budget or supplied a provider credential. The current API must continue returning `503 VIDEO_PROVIDER_NOT_CONFIGURED` rather than spending money or pretending to generate a video.
+**Runway Dev Gen-4.5 is the selected initial provider/model.** The owner approved a maximum provider spend of $10 per rolling 30-day window. No API credential has been supplied or configured, so the API must continue returning `503 VIDEO_PROVIDER_NOT_CONFIGURED` rather than pretending to generate a video.
 
 ## Official pricing snapshot
 
@@ -22,9 +22,9 @@ Sources:
 
 ## Recommendation
 
-When a budget is explicitly approved, evaluate **Runway Dev first** because it offers a unified API/credit balance and published per-second pricing across multiple model families. This is a technical shortlist, not a purchase or provider authorization.
+Use **Runway Dev Gen-4.5** for the first integration: the server pins this model and its published $0.12/second price. The $10 rolling 30-day owner budget is a hard project ceiling; it is not customer pricing or permission to exceed the cap.
 
-A 5-second clip at $0.07/second is about $0.35 before applicable taxes/fees; a 5-second Gen-4.5 clip at $0.12/second is about $0.60. Actual cost depends on the selected model, resolution, audio and provider's current rate. Do not start a generation until the UI can show an estimate and the user confirms the cost.
+A 5-second Gen-4.5 clip is estimated at $0.60 and a 10-second clip at $1.20 before taxes or any additional charges. The server allows only 5- or 10-second requests and pins the model/rate rather than accepting client-selected prices. The estimate must be rechecked against the provider before paid use.
 
 ## Integration requirements
 
@@ -38,7 +38,7 @@ A 5-second clip at $0.07/second is about $0.35 before applicable taxes/fees; a 5
 
 ## Current verified state
 
-- No provider has been connected.
+- Runway Dev Gen-4.5 is selected in server code; no other model can be selected by a request.
 - No API key has been configured.
 - No paid generation has been made.
 - The backend deliberately returns `VIDEO_PROVIDER_NOT_CONFIGURED`.
