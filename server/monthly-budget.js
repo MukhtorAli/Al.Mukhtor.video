@@ -7,10 +7,7 @@ function toCents(value) {
   return Math.round(value * 100);
 }
 
-function currentMonth(now) {
-  const date = new Date(now());
-  return date.toISOString().slice(0, 7);
-}
+const WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
  * Conservative single-process monthly spend guard.
@@ -55,12 +52,15 @@ export function createMonthlyBudget({ filePath = process.env.BUDGET_STORE_PATH |
   }
 
   function snapshot() {
-    const month = currentMonth(now);
+    const currentTime = now();
     const reservedCents = reservations
-      .filter((item) => item.month === month)
+      .filter((item) => {
+        const timestamp = Number.isFinite(item.reservedAtMs) ? item.reservedAtMs : Date.parse(item.reservedAt);
+        return Number.isFinite(timestamp) && timestamp > currentTime - WINDOW_MS && timestamp <= currentTime;
+      })
       .reduce((sum, item) => sum + item.amountCents, 0);
     return {
-      month,
+      window: "rolling-30-days",
       limitUsd: limitCents / 100,
       reservedUsd: reservedCents / 100,
       remainingUsd: Math.max(0, limitCents - reservedCents) / 100
@@ -76,7 +76,7 @@ export function createMonthlyBudget({ filePath = process.env.BUDGET_STORE_PATH |
       return serialize(async () => {
         if (typeof jobId !== "string" || !jobId) throw new Error("A job ID is required.");
         const amountCents = toCents(amountUsd);
-        const existing = reservations.find((item) => item.month === currentMonth(now) && item.jobId === jobId);
+        const existing = reservations.find((item) => item.jobId === jobId);
         if (existing) return { ok: true, ...snapshot(), duplicate: true };
 
         const before = snapshot();
@@ -84,7 +84,8 @@ export function createMonthlyBudget({ filePath = process.env.BUDGET_STORE_PATH |
           return { ok: false, ...before, requestedUsd: amountCents / 100 };
         }
 
-        const reservation = { month: currentMonth(now), jobId, amountCents, reservedAt: new Date(now()).toISOString() };
+        const timestamp = now();
+        const reservation = { jobId, amountCents, reservedAt: new Date(timestamp).toISOString(), reservedAtMs: timestamp };
         reservations.push(reservation);
         try {
           await persist();
