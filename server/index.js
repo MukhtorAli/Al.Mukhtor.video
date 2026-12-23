@@ -53,7 +53,8 @@ function authRateLimited(request) {
   authAttempts.set(key, recent);
   return false;
 }
-\nasync function readJson(request) {
+
+async function readJson(request) {
   let body = "";
   for await (const chunk of request) {
     body += chunk;
@@ -144,7 +145,8 @@ const server = createServer(async (request, response) => {
     sendJson(response, 200, { ok: true }, { "set-cookie": sessionCookie("", 0) });
     return;
   }
-\n  if (request.method === "POST" && url.pathname === "/api/estimate") {
+
+  if (request.method === "POST" && url.pathname === "/api/estimate") {
     try {
       const body = await readJson(request);
       const validation = validateGeneration(body);
