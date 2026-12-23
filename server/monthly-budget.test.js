@@ -68,3 +68,13 @@ test("keeps reservations in the rolling 30-day window across calendar months", a
     assert.equal((await budget.reserve("february-job", 10)).ok, true);
   });
 });
+
+test("rejects reuse of a reservation ID with a different amount", async () => {
+  await withBudget(async (filePath) => {
+    const budget = createMonthlyBudget({ filePath, limitUsd: 10 });
+    await budget.init();
+    await budget.reserve("stable-job", 2);
+    await assert.rejects(() => budget.reserve("stable-job", 3), /different amount/);
+    assert.equal(budget.getUsage().reservedUsd, 2);
+  });
+});
