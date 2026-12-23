@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createPostgresAuthStore } from "./postgres-auth-store.js";
 
-function fakePool({ lookupRows = [], sessionRows = [], userRows = [] } = {}) {
+function fakePool({ lookupRows = [], sessionRows = [], userRows = [], insertError = null } = {}) {
   const calls = [];
   const pool = {
     calls,
@@ -19,6 +19,7 @@ function fakePool({ lookupRows = [], sessionRows = [], userRows = [] } = {}) {
           if (sql === "BEGIN" || sql === "COMMIT" || sql === "ROLLBACK") return { rows: [] };
           if (sql.includes("SELECT set_config")) return { rows: [] };
           if (sql.includes("SELECT id, email FROM public.users")) return { rows: userRows };
+          if (sql.startsWith("INSERT INTO public.users") && insertError) throw insertError;
           return { rows: [] };
         },
         release() { calls.push({ scope: "client", sql: "RELEASE" }); }
@@ -65,6 +66,32 @@ test("registration checks duplicate email and uses a user-scoped transaction for
   assert.equal(insert.params[4].length, 128);
   assert.ok(pool.calls.some((call) => call.sql === "COMMIT"));
   assert.ok(pool.calls.some((call) => call.sql === "RELEASE"));
+});
+
+test("registration handles a concurrent duplicate-email unique violation", async () => {
+  const pool = fakePool({
+    insertError: Object.assign(new Error("duplicate key"), {
+      code: "23505",
+      constraint: "users_email_normalized_key"
+    })
+  });
+  const auth = createPostgresAuthStore(pool);
+  assert.deepEqual(await auth.register("person@example.com", "long-enough-password"), {
+    error: "An account with this email already exists."
+  });
+  assert.ok(pool.calls.some((call) => call.sql === "ROLLBACK"));
+  assert.ok(pool.calls.some((call) => call.sql === "RELEASE"));
+});
+
+test("registration rethrows unrelated database errors", async () => {
+  const pool = fakePool({
+    insertError: Object.assign(new Error("database unavailable"), { code: "08006" })
+  });
+  const auth = createPostgresAuthStore(pool);
+  await assert.rejects(
+    auth.register("person@example.com", "long-enough-password"),
+    /database unavailable/
+  );
 });
 
 test("login verifies the stored scrypt hash and returns a generic failure", async () => {
