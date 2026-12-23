@@ -1,0 +1,15 @@
+{
+  "name": "ai-video-generator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI Video Generator frontend prototype and provider-neutral API scaffold",
+  "type": "module",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
