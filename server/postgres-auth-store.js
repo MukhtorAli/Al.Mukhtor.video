@@ -56,12 +56,21 @@ export function createPostgresAuthStore(pool, { now = () => Date.now() } = {}) {
     const id = randomUUID();
     const salt = randomBytes(16).toString("hex");
     const passwordHash = await derivePasswordHash(password, salt);
-    await withUserDb(pool, id, async (client) => {
-      await client.query(
-        "INSERT INTO public.users (id, email, email_normalized, password_salt, password_hash) VALUES ($1, $2, $3, $4, $5)",
-        [id, email, email, salt, passwordHash]
-      );
-    });
+    try {
+      await withUserDb(pool, id, async (client) => {
+        await client.query(
+          "INSERT INTO public.users (id, email, email_normalized, password_salt, password_hash) VALUES ($1, $2, $3, $4, $5)",
+          [id, email, email, salt, passwordHash]
+        );
+      });
+    } catch (error) {
+      // The pre-check is for a friendly response; the unique constraint is the
+      // authority when two registrations race for the same normalized email.
+      if (error?.code === "23505" && error?.constraint === "users_email_normalized_key") {
+        return { error: "An account with this email already exists." };
+      }
+      throw error;
+    }
     return { user: { id, email } };
   }
 
