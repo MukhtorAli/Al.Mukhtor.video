@@ -1,7 +1,7 @@
 const ALLOWED_RATIOS = new Set(["16:9", "9:16", "1:1"]);
 const ALLOWED_DURATIONS = new Set([5, 10]);
 const ALLOWED_STYLES = new Set(["cinematic", "realistic", "anime", "3d", "commercial"]);
-const ALLOWED_QUALITIES = new Set(["standard", "high"]);
+const ALLOWED_QUALITIES = new Set(["standard"]);
 
 export function validateGeneration(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
