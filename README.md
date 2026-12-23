@@ -25,6 +25,10 @@ Responsive multilingual (Russian, Uzbek, English) frontend prototype plus a prov
 - [x] Persistent monthly spending reservations with the owner-approved hard cap of $10 per rolling 30-day window
 - [x] Per-video spending ceiling must be explicitly configured (suggested initial ceiling: $1.20); paid generation stays disabled otherwise
 
+## Runtime safety gate
+
+The HTTP server intentionally refuses to start when `NODE_ENV=production`. Authentication, generation jobs, and the spending ledger still use local JSON stores; the PostgreSQL schema and transaction helper are prepared but are not wired into the API. This gate prevents an accidental public deployment from silently using single-process development storage. It may be removed only after PostgreSQL repositories are integrated and live cross-user, transaction, and spending-cap tests pass.
+
 ## Run locally
 
 Requires Node.js 20 or newer.

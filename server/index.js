@@ -8,8 +8,12 @@ import { createMonthlyBudget } from "./monthly-budget.js";
 import { validateGeneration } from "./validation.js";
 import { submitGeneration, getGenerationStatus, isProviderConfigured, estimateGenerationCost, MODEL } from "./provider.js";
 import { isRequestOriginAllowed } from "./origin-policy.js";
+import { assertSupportedRuntime } from "./runtime-mode.js";
 
-// Persistent local metadata store. Use a managed database for multi-instance production.
+// Refuse production until persistent PostgreSQL repositories replace the development JSON stores.
+assertSupportedRuntime(process.env.NODE_ENV);
+
+// Persistent local metadata store. Development only; not suitable for public production.
 const generationJobs = createJobStore();
 await generationJobs.init();
 const authStore = createAuthStore();
