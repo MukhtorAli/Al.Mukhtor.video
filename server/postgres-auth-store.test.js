@@ -145,3 +145,20 @@ test("revocation is user-scoped and parameterized", async () => {
   assert.equal(update.params[1].length, 64);
   assert.ok(pool.calls.some((call) => call.sql === "COMMIT"));
 });
+
+
+test("login accepts a valid scrypt password hash and normalizes the email", async () => {
+  const { scrypt: scryptCallback } = await import("node:crypto");
+  const { promisify } = await import("node:util");
+  const scrypt = promisify(scryptCallback);
+  const password = "correct horse battery";
+  const salt = "0123456789abcdef0123456789abcdef";
+  const passwordHash = (await scrypt(password, salt, 64)).toString("hex");
+  const pool = fakePool({ lookupRows: [{ ...user, password_hash: passwordHash }] });
+  const auth = createPostgresAuthStore(pool);
+
+  assert.deepEqual(await auth.login(" Person@Example.com ", password), {
+    user: { id: user.user_id, email: user.email }
+  });
+  assert.equal(pool.calls[0].params[0], "person@example.com");
+});
