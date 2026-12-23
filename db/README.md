@@ -8,6 +8,7 @@ Run with a dedicated migration-owner connection:
 
 1. `db/migrations/0001_initial_schema.sql`
 2. `db/migrations/0002_enable_row_level_security.sql`
+3. `db/migrations/0003_transactional_budget_reservations.sql`
 
 Take a backup before applying migrations to any database that contains data.
 
@@ -49,5 +50,14 @@ The third argument to `set_config` is `true`, making the setting transaction-loc
 - [ ] Verify audit events are append-only for the runtime role.
 - [x] Implement and unit-test the transaction wrapper in `server/db.js` (injected pool; not wired to the running server yet).
 - [ ] Replace local JSON auth/job stores and test restart and concurrent requests against PostgreSQL.
+- [ ] Grant the runtime role EXECUTE on `reserve_generation_budget(uuid, uuid, integer)` only; do not grant direct table access to `budget_reservations`.
+- [ ] Verify concurrent reservations from multiple connections cannot exceed the global USD 10.00 rolling 30-day cap, and that duplicate job IDs are idempotent.
 
 RLS is defense in depth, not a replacement for server-side authorization checks. The Node.js application must continue to verify that the authenticated user owns the requested job. `server/db.js` provides `withUserDb(pool, userId, callback)`, which begins a transaction, sets `app.user_id` with transaction-local `set_config`, commits or rolls back, and always releases the pooled client. It is unit-tested with a fake pool but is not yet connected to a PostgreSQL instance or used by the current JSON-backed server.
+
+
+## Transactional generation budget (migration 0003)
+
+`0003_transactional_budget_reservations.sql` adds a project-wide rolling 30-day reservation ledger. Amounts are stored as integer cents, and a PostgreSQL transaction advisory lock serializes reservations across users and application instances. The cap is fixed in the function at 1000 cents (USD 10.00); raising it requires a new migration and renewed owner approval. The function checks that `p_user_id` matches the transaction-local `app.user_id`, rejects mismatched idempotency reuse, and reserves before a provider request. The runtime role should receive EXECUTE on the function only, with no direct privileges on `budget_reservations`.
+
+This migration is prepared source code only. It has not been applied or integration-tested against a live PostgreSQL server. The current Node.js server still uses its single-process JSON budget ledger; this SQL function is not yet called by the API. Do not enable paid generation or multiple server instances on the strength of this migration alone.
