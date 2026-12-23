@@ -33,16 +33,28 @@ export function createJobStore(filePath = process.env.JOB_STORE_PATH || new URL(
     }
   }
 
-  function save() {
-    writeQueue = writeQueue.then(persist);
-    return writeQueue;
+  function serialize(operation) {
+    const result = writeQueue.then(operation);
+    // Recover the queue after a failed disk write so later jobs can still persist.
+    writeQueue = result.then(() => undefined, () => undefined);
+    return result;
   }
 
   return {
     init,
     async create(id, job) {
-      jobs.set(id, { ...job });
-      await save();
+      if (typeof id !== "string" || !id) throw new Error("A job ID is required.");
+      return serialize(async () => {
+        if (jobs.has(id)) throw new Error("A job with this ID already exists.");
+        const storedJob = { ...job };
+        jobs.set(id, storedJob);
+        try {
+          await persist();
+        } catch (error) {
+          jobs.delete(id);
+          throw error;
+        }
+      });
     },
     get(id) {
       const job = jobs.get(id);

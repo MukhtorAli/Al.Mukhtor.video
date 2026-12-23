@@ -63,3 +63,26 @@ test("generation history is isolated by user and sorted newest first", async () 
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+
+test("failed persistence rolls back the job and later writes can recover", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "video-jobs-"));
+  const file = join(directory, "jobs.json");
+  try {
+    await (await import("node:fs/promises")).writeFile(file, "not a directory");
+    const store = createJobStore(join(file, "jobs.json"));
+    await store.init().catch(() => {});
+    await assert.rejects(() => store.create("job-fail", { providerTaskId: "task-fail" }));
+    assert.equal(store.get("job-fail"), undefined);
+
+    await rm(file, { recursive: true, force: true });
+    await store.create("job-retry", { providerTaskId: "task-retry" });
+    assert.equal(store.get("job-retry").providerTaskId, "task-retry");
+
+    const restarted = createJobStore(join(file, "jobs.json"));
+    await restarted.init();
+    assert.equal(restarted.get("job-retry").providerTaskId, "task-retry");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
