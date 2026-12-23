@@ -46,3 +46,20 @@ test("concurrent job writes are serialized and retained", async () => {
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+
+test("generation history is isolated by user and sorted newest first", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "video-jobs-"));
+  const file = join(directory, "jobs.json");
+  try {
+    const store = createJobStore(file);
+    await store.init();
+    await store.create("job-old", { providerTaskId: "task-old", userId: "user-a", createdAt: "2026-12-20T00:00:00.000Z" });
+    await store.create("job-new", { providerTaskId: "task-new", userId: "user-a", createdAt: "2026-12-23T00:00:00.000Z" });
+    await store.create("job-other", { providerTaskId: "task-other", userId: "user-b", createdAt: "2026-12-24T00:00:00.000Z" });
+    assert.deepEqual(store.listForUser("user-a").map((job) => job.id), ["job-new", "job-old"]);
+    assert.deepEqual(store.listForUser("user-b").map((job) => job.id), ["job-other"]);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
