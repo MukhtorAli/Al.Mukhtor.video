@@ -1,0 +1,99 @@
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
+import { randomUUID } from "node:crypto";
+
+function toCents(value) {
+  if (!Number.isFinite(value) || value <= 0) throw new Error("Budget amounts must be positive finite numbers.");
+  return Math.round(value * 100);
+}
+
+function currentMonth(now) {
+  const date = new Date(now());
+  return date.toISOString().slice(0, 7);
+}
+
+/**
+ * Conservative single-process monthly spend guard.
+ * Reservations are retained for the UTC month once a provider request may have
+ * reached Runway. This intentionally prefers blocking later jobs over risking
+ * spending beyond the configured cap. Use a transactional database before
+ * running multiple server instances.
+ */
+export function createMonthlyBudget({ filePath = process.env.BUDGET_STORE_PATH || new URL("../data/budget.json", import.meta.url), limitUsd, now = () => Date.now() } = {}) {
+  const limitCents = toCents(limitUsd);
+  const target = filePath instanceof URL ? filePath : String(filePath);
+  let reservations = [];
+  let queue = Promise.resolve();
+
+  async function persist() {
+    const directory = target instanceof URL ? new URL(".", target) : dirname(target);
+    const temporary = target instanceof URL ? new URL(`./budget.${randomUUID()}.tmp`, target) : `${target}.${randomUUID()}.tmp`;
+    await mkdir(directory, { recursive: true });
+    await writeFile(temporary, JSON.stringify({ reservations }, null, 2), { encoding: "utf8", mode: 0o600 });
+    await rename(temporary, target);
+  }
+
+  async function init() {
+    try {
+      const parsed = JSON.parse(await readFile(target, "utf8"));
+      if (!parsed || !Array.isArray(parsed.reservations)) throw new Error("Budget store has invalid format.");
+      reservations = parsed.reservations.filter((item) =>
+        item && /^\d{4}-\d{2}$/.test(item.month) &&
+        Number.isSafeInteger(item.amountCents) && item.amountCents > 0 &&
+        typeof item.jobId === "string"
+      );
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      await persist();
+    }
+  }
+
+  function serialize(operation) {
+    const result = queue.then(operation);
+    queue = result.then(() => undefined, () => undefined);
+    return result;
+  }
+
+  function snapshot() {
+    const month = currentMonth(now);
+    const reservedCents = reservations
+      .filter((item) => item.month === month)
+      .reduce((sum, item) => sum + item.amountCents, 0);
+    return {
+      month,
+      limitUsd: limitCents / 100,
+      reservedUsd: reservedCents / 100,
+      remainingUsd: Math.max(0, limitCents - reservedCents) / 100
+    };
+  }
+
+  return {
+    init,
+    getUsage() {
+      return snapshot();
+    },
+    reserve(jobId, amountUsd) {
+      return serialize(async () => {
+        if (typeof jobId !== "string" || !jobId) throw new Error("A job ID is required.");
+        const amountCents = toCents(amountUsd);
+        const existing = reservations.find((item) => item.month === currentMonth(now) && item.jobId === jobId);
+        if (existing) return { ok: true, ...snapshot(), duplicate: true };
+
+        const before = snapshot();
+        if (amountCents > limitCents - Math.round(before.reservedUsd * 100)) {
+          return { ok: false, ...before, requestedUsd: amountCents / 100 };
+        }
+
+        const reservation = { month: currentMonth(now), jobId, amountCents, reservedAt: new Date(now()).toISOString() };
+        reservations.push(reservation);
+        try {
+          await persist();
+        } catch (error) {
+          reservations = reservations.filter((item) => item !== reservation);
+          throw error;
+        }
+        return { ok: true, ...snapshot(), duplicate: false };
+      });
+    }
+  };
+}
