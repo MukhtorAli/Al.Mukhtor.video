@@ -7,6 +7,7 @@ import { createAuthRateLimiter } from "./auth-rate-limit.js";
 import { createMonthlyBudget } from "./monthly-budget.js";
 import { validateGeneration } from "./validation.js";
 import { submitGeneration, getGenerationStatus, isProviderConfigured, estimateGenerationCost, MODEL } from "./provider.js";
+import { isRequestOriginAllowed } from "./origin-policy.js";
 
 // Persistent local metadata store. Use a managed database for multi-instance production.
 const generationJobs = createJobStore();
@@ -77,7 +78,12 @@ async function readJson(request) {
 
 const server = createServer(async (request, response) => {
   const origin = request.headers.origin;
-  if (origin && ALLOWED_ORIGIN && origin !== ALLOWED_ORIGIN) {
+  if (!isRequestOriginAllowed({
+    method: request.method,
+    origin,
+    allowedOrigin: ALLOWED_ORIGIN,
+    production: process.env.NODE_ENV === "production"
+  })) {
     sendJson(response, 403, { error: "Request origin is not allowed.", code: "ORIGIN_NOT_ALLOWED" });
     return;
   }
