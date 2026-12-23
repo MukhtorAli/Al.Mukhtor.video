@@ -9,6 +9,8 @@ Run with a dedicated migration-owner connection:
 1. `db/migrations/0001_initial_schema.sql`
 2. `db/migrations/0002_enable_row_level_security.sql`
 3. `db/migrations/0003_transactional_budget_reservations.sql`
+4. Provision the `app_auth_bootstrap` and `app_runtime` roles as described in `0004_auth_bootstrap_functions.sql` (use a DBA/migration-owner connection; do not grant the bootstrap role to the runtime login).
+5. `db/migrations/0004_auth_bootstrap_functions.sql`
 
 Take a backup before applying migrations to any database that contains data.
 
@@ -39,7 +41,7 @@ The current RLS policies are sufficient for already-authenticated per-user queri
 
 - Before login, the server does not yet know the user's UUID. The current `users_select_self` policy therefore prevents a normal email lookup, and `sessions_select_self` prevents resolving a cookie token to its user.
 - Registration can generate the UUID on the server, set that UUID as transaction-local `app.user_id`, and insert the account in the same transaction. This does not solve login or session restoration.
-- Before wiring PostgreSQL authentication, design and security-review a narrowly scoped bootstrap path for account lookup and session-token resolution. It must accept only a server-computed token hash (never a raw browser-supplied SQL value), return only the minimum fields needed, enforce expiry/revocation, and avoid granting the runtime role broad cross-user SELECT access.
+- Migration `0004_auth_bootstrap_functions.sql` now prepares a narrowly scoped bootstrap path for account lookup and session-token resolution. It accepts a server-computed token hash (never the raw browser token), returns only required fields, enforces expiry/revocation, and grants the runtime role EXECUTE on two fixed functions rather than broad cross-user SELECT access. This SQL is prepared source only and still requires independent security review and live-database verification.
 - Do not solve this by disabling RLS, granting the runtime role `BYPASSRLS`, exposing all users/sessions, or trusting a user ID supplied by the browser. If using a database function or restricted view, explicitly verify its owner privileges, fixed `search_path`, EXECUTE/SELECT grants, returned columns, and behavior under `FORCE ROW LEVEL SECURITY`.
 - After the bootstrap resolves a valid user, set that UUID transaction-locally and perform ordinary session/job operations under the existing per-user policies. Store only a cryptographic hash of the opaque session token.
 - Add integration tests for valid, expired, revoked, unknown, and cross-user tokens before replacing the current JSON auth store.
@@ -48,12 +50,13 @@ This is a deliberate blocker, not an implemented feature. The current JSON auth 
 
 ## Verification checklist before switching the application
 
-- [ ] Provision PostgreSQL and a least-privilege runtime role with no `BYPASSRLS`.
+- [ ] Provision PostgreSQL, the `app_auth_bootstrap` NOLOGIN/BYPASSRLS function-owner role, and a least-privilege `app_runtime` role with no `BYPASSRLS`; verify the runtime role is not a member of the bootstrap role.
 - [ ] Apply both migrations and record their versions.
 - [ ] Verify user A cannot select, update, or delete user B's sessions or generation jobs.
 - [ ] Verify missing or empty `app.user_id` returns no protected rows and rejects inserts.
 - [ ] Verify a pooled connection does not retain the prior transaction's user ID.
 - [ ] Verify audit events are append-only for the runtime role.
+- [ ] Independently review migration 0004's SECURITY DEFINER ownership, fixed search_path, column grants, and EXECUTE permissions before applying it.
 - [x] Implement and unit-test the transaction wrapper in `server/db.js` (injected pool; not wired to the running server yet).
 - [ ] Replace local JSON auth/job stores and test restart and concurrent requests against PostgreSQL.
 - [ ] Grant the runtime role EXECUTE on `reserve_generation_budget(uuid, uuid, integer)` only; do not grant direct table access to `budget_reservations`.
