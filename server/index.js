@@ -6,7 +6,7 @@ import { createAuthStore } from "./auth-store.js";
 import { createAuthRateLimiter } from "./auth-rate-limit.js";
 import { createMonthlyBudget } from "./monthly-budget.js";
 import { validateGeneration } from "./validation.js";
-import { submitGeneration, getGenerationStatus, isProviderConfigured, estimateGenerationCost } from "./provider.js";
+import { submitGeneration, getGenerationStatus, isProviderConfigured, estimateGenerationCost, MODEL } from "./provider.js";
 
 // Persistent local metadata store. Use a managed database for multi-instance production.
 const generationJobs = createJobStore();
@@ -162,7 +162,7 @@ const server = createServer(async (request, response) => {
       }
       sendJson(response, 200, {
         provider: "runway",
-        model: process.env.RUNWAY_MODEL || "gen4.5",
+        model: MODEL,
         estimatedCostUsd: estimateGenerationCost(validation.value),
         configured: isProviderConfigured(),
         paidRequestWillBeMade: false
