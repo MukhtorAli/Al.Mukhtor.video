@@ -66,11 +66,13 @@ $("prompt").addEventListener("input",()=>{$("counter").textContent=$("prompt").v
 
 let estimate=null, pendingPayload=null, polling=false;
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function resetEstimate(){estimate=null;pendingPayload=null;$("generate").textContent=copy[lang].generate;}
+for(const id of ["prompt","ratio","duration","style","quality"])$(id).addEventListener(id==="prompt"?"input":"change",resetEstimate);
 async function pollJob(id,statusUrl){
   polling=true;
   const started=Date.now();
   while(Date.now()-started<10*60*1000){
-    await sleep(6000);
+    await sleep(6000+Math.floor(Math.random()*1000));
     try{
       const response=await fetch(statusUrl,{cache:"no-store"});
       const result=await response.json();
