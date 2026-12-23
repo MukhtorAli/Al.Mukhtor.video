@@ -2,7 +2,10 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { validateGeneration } from "./validation.js";
-import { submitGeneration, isProviderConfigured, estimateGenerationCost } from "./provider.js";
+import { submitGeneration, getGenerationStatus, isProviderConfigured } from "./provider.js";
+
+// Development-only registry. Restarting the process clears this map; use a database before deployment.
+const generationJobs = new Map();
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "127.0.0.1";
@@ -80,6 +83,32 @@ const server = createServer(async (request, response) => {
     return;
   }
 
+  const statusMatch = url.pathname.match(/^\/api\/generations\/([0-9a-f-]{36})$/i);
+  if (request.method === "GET" && statusMatch) {
+    const job = generationJobs.get(statusMatch[1]);
+    if (!job) {
+      sendJson(response, 404, { error: "Generation not found in this server session." });
+      return;
+    }
+    try {
+      const providerStatus = await getGenerationStatus(job.providerTaskId);
+      sendJson(response, 200, {
+        id: statusMatch[1],
+        provider: "runway",
+        status: providerStatus.status,
+        createdAt: providerStatus.createdAt,
+        outputAvailable: providerStatus.outputAvailable,
+        failure: providerStatus.failure
+      });
+    } catch (error) {
+      sendJson(response, error.status || 502, {
+        error: error.status === 404 ? "Provider task was not found or is no longer available." : "Could not retrieve generation status.",
+        code: error.code || "VIDEO_PROVIDER_STATUS_ERROR"
+      });
+    }
+    return;
+  }
+
   if (request.method === "POST" && url.pathname === "/api/generations") {
     try {
       const body = await readJson(request);
@@ -91,12 +120,14 @@ const server = createServer(async (request, response) => {
 
       // A paid request is submitted only when the server has a provider key.
       const result = await submitGeneration(validation.value);
+      const id = randomUUID();
+      generationJobs.set(id, { providerTaskId: result.providerTaskId, createdAt: new Date().toISOString() });
       sendJson(response, 202, {
-        id: randomUUID(),
-        providerTaskId: result.providerTaskId,
+        id,
         provider: result.provider,
         estimatedCostUsd: result.estimatedCostUsd,
-        status: result.status
+        status: result.status,
+        statusUrl: `/api/generations/${id}`
       });
     } catch (error) {
       if (error.code === "VIDEO_PROVIDER_NOT_CONFIGURED") {
