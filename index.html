@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b13">
+  <meta name="description" content="AI Video Generator — создание видеороликов по текстовому описанию.">
+  <title>AI Video Generator</title>
+  <style>
+    :root{color-scheme:dark;--bg:#090b13;--panel:#111522;--line:#252c40;--muted:#9aa4bb;--text:#f4f6ff;--accent:#8b7cff;--cyan:#4dd9d0}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% -15%,#29234d 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,Arial,sans-serif}
+    .wrap{max-width:1120px;margin:auto;padding:28px 22px 70px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:70px}
+    .brand{display:flex;align-items:center;gap:12px;font-weight:750;letter-spacing:.2px}.logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--cyan));display:grid;place-items:center;color:#080b14;font-weight:900;font-size:19px}
+    select,button,textarea{font:inherit}select{background:#151a2a;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+    .hero{text-align:center;max-width:760px;margin:0 auto 38px}.eyebrow{color:var(--cyan);font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase}
+    h1{font-size:clamp(36px,6vw,64px);line-height:1.04;letter-spacing:-2px;margin:14px 0}.hero p{color:var(--muted);font-size:17px}
+    .workspace{display:grid;grid-template-columns:1.1fr .9fr;gap:18px;align-items:stretch}.panel{background:linear-gradient(180deg,#141a2a,#101522);border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 18px 60px #0003}
+    .panel h2{font-size:17px;margin:0 0 18px}.field{margin-bottom:18px}.field label{display:block;color:#c5cce0;font-size:13px;font-weight:650;margin-bottom:8px}
+    textarea{width:100%;min-height:145px;resize:vertical;background:#0b0f1b;color:var(--text);border:1px solid #303850;border-radius:12px;padding:14px;outline:none}
+    textarea:focus,select:focus{border-color:var(--accent)}.hint{color:var(--muted);font-size:12px;margin-top:7px}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.grid select{width:100%}
+    .primary{width:100%;border:0;border-radius:12px;padding:14px 18px;background:linear-gradient(100deg,#8b7cff,#5dcece);color:#080b14;font-weight:800;cursor:pointer}
+    .primary:hover{filter:brightness(1.08)}.primary:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid white;outline-offset:2px}
+    .preview{min-height:380px;border:1px dashed #3b4561;border-radius:15px;background:radial-gradient(circle at 50% 35%,#24294a,#0b0f1b 65%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
+    .play{width:66px;height:66px;border-radius:50%;display:grid;place-items:center;background:#ffffff12;border:1px solid #ffffff25;font-size:25px;margin-bottom:18px}
+    .preview strong{font-size:16px}.preview p{max-width:270px;color:var(--muted);font-size:13px}.status{margin-top:14px;color:#f5cf83;font-size:12px}
+    .foot{margin-top:22px;color:#7f8aa4;text-align:center;font-size:12px}.tag{display:inline-block;border:1px solid #3c4561;color:#c8c1ff;border-radius:30px;padding:5px 10px;font-size:11px;margin-top:12px}
+    @media(max-width:760px){.top{margin-bottom:48px}.workspace{grid-template-columns:1fr}.preview{min-height:260px}.wrap{padding:20px 15px 48px}}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><div class="brand"><div class="logo">▶</div><span>AI VIDEO GENERATOR</span></div>
+    <select id="lang" aria-label="Language"><option value="ru">Русский</option><option value="uz">O‘zbekcha</option><option value="en">English</option></select>
+  </header>
+  <section class="hero"><div class="eyebrow" id="eyebrow">ВАША ИДЕЯ — ВАШЕ ВИДЕО</div>
+    <h1 id="headline">Создавайте видео из текста</h1><p id="subtitle">Опишите сцену, выберите формат и подготовьте запрос для генерации видео с помощью ИИ.</p>
+    <span class="tag" id="tag">ПЕРВАЯ ВЕРСИЯ · DEMO</span>
+  </section>
+  <main class="workspace">
+    <section class="panel"><h2 id="formTitle">Настройки видео</h2>
+      <div class="field"><label for="prompt" id="promptLabel">Опишите видео</label><textarea id="prompt" maxlength="1200" placeholder="Например: кинематографичный вид гор на рассвете, медленный пролёт камеры..."></textarea><div class="hint" id="counter">0 / 1200</div></div>
+      <div class="grid">
+        <div class="field"><label for="ratio" id="ratioLabel">Соотношение сторон</label><select id="ratio"><option value="16:9">16:9 — YouTube</option><option value="9:16">9:16 — Shorts / Reels</option><option value="1:1">1:1 — квадрат</option></select></div>
+        <div class="field"><label for="duration" id="durationLabel">Длительность</label><select id="duration"><option value="5">5 секунд</option><option value="10">10 секунд</option></select></div>
+        <div class="field"><label for="style" id="styleLabel">Стиль</label><select id="style"><option value="cinematic">Кинематографичный</option><option value="realistic">Реалистичный</option><option value="anime">Аниме</option><option value="3d">3D</option><option value="commercial">Реклама</option></select></div>
+        <div class="field"><label for="quality" id="qualityLabel">Качество</label><select id="quality"><option value="standard">Стандартное</option><option value="high">Высокое (позже)</option></select></div>
+      </div>
+      <button class="primary" id="generate">Подготовить запрос</button>
+    </section>
+    <section class="panel"><h2 id="previewTitle">Предпросмотр</h2><div class="preview" aria-live="polite">
+      <div class="play">▶</div><strong id="previewHeadline">Ваше видео появится здесь</strong><p id="previewText">Введите описание слева. Сейчас это интерфейсная демоверсия — подключение настоящей модели генерации ещё не выполнено.</p><div class="status" id="status"></div>
+    </div></section>
+  </main>
+  <div class="foot" id="foot">Демо-интерфейс. Реальная генерация, сервер, очередь задач и хранение видео пока не подключены.</div>
+</div>
+<script>
+const copy={
+ru:{eyebrow:"ВАША ИДЕЯ — ВАШЕ ВИДЕО",headline:"Создавайте видео из текста",subtitle:"Опишите сцену, выберите формат и подготовьте запрос для генерации видео с помощью ИИ.",formTitle:"Настройки видео",promptLabel:"Опишите видео",placeholder:"Например: кинематографичный вид гор на рассвете, медленный пролёт камеры...",ratioLabel:"Соотношение сторон",durationLabel:"Длительность",styleLabel:"Стиль",qualityLabel:"Качество",generate:"Подготовить запрос",previewTitle:"Предпросмотр",previewHeadline:"Ваше видео появится здесь",previewText:"Введите описание слева. Сейчас это интерфейсная демоверсия — подключение настоящей модели генерации ещё не выполнено.",foot:"Демо-интерфейс. Реальная генерация, сервер, очередь задач и хранение видео пока не подключены.",empty:"Сначала напишите описание видео.",ready:"Запрос подготовлен локально. Для генерации необходимо подключить сервер и API видеомодели.",seconds:"секунд"},
+uz:{eyebrow:"SIZNING G‘OYANGIZ — SIZNING VIDEONGIZ",headline:"Matndan video yarating",subtitle:"Sahnani tasvirlang, formatni tanlang va AI video yaratish uchun so‘rov tayyorlang.",formTitle:"Video sozlamalari",promptLabel:"Videoni tasvirlang",placeholder:"Masalan: tongda tog‘larning kinomatografik ko‘rinishi, kameraning sekin harakati...",ratioLabel:"Tomonlar nisbati",durationLabel:"Davomiyligi",styleLabel:"Uslub",qualityLabel:"Sifat",generate:"So‘rovni tayyorlash",previewTitle:"Ko‘rib chiqish",previewHeadline:"Videongiz shu yerda ko‘rinadi",previewText:"Chap tomonda tavsif yozing. Hozircha bu demo interfeys — haqiqiy video modeli ulanmagan.",foot:"Demo interfeys. Haqiqiy generatsiya, server, vazifalar navbati va video saqlash hali ulanmagan.",empty:"Avval video tavsifini yozing.",ready:"So‘rov lokal tayyorlandi. Video yaratish uchun server va video modeli API sini ulash kerak.",seconds:"soniya"},
+en:{eyebrow:"YOUR IDEA — YOUR VIDEO",headline:"Create videos from text",subtitle:"Describe a scene, choose a format, and prepare a prompt for AI video generation.",formTitle:"Video settings",promptLabel:"Describe your video",placeholder:"For example: cinematic mountain view at sunrise, slow camera movement...",ratioLabel:"Aspect ratio",durationLabel:"Duration",styleLabel:"Style",qualityLabel:"Quality",generate:"Prepare prompt",previewTitle:"Preview",previewHeadline:"Your video will appear here",previewText:"Enter a description on the left. This is currently a UI demo — no real generation model is connected yet.",foot:"Demo interface. Real generation, server, job queue, and video storage are not connected yet.",empty:"Please enter a video description first.",ready:"Prompt prepared locally. A server and video model API must be connected to generate a video.",seconds:"seconds"}
+};
+const $=id=>document.getElementById(id);let lang="ru";
+function setLanguage(next){lang=next;const t=copy[lang];for(const k of ["eyebrow","headline","subtitle","formTitle","promptLabel","ratioLabel","durationLabel","styleLabel","qualityLabel","generate","previewTitle","previewHeadline","previewText","foot"])$(k).textContent=t[k];$("prompt").placeholder=t.placeholder;$("counter").textContent=$("prompt").value.length+" / 1200";}
+$("lang").addEventListener("change",e=>setLanguage(e.target.value));
+$("prompt").addEventListener("input",()=>{$("counter").textContent=$("prompt").value.length+" / 1200";});
+$("generate").addEventListener("click",()=>{const t=copy[lang],p=$("prompt").value.trim();if(!p){$("status").textContent=t.empty;$("prompt").focus();return;}const payload={prompt:p,aspect_ratio:$("ratio").value,duration_seconds:Number($("duration").value),style:$("style").value,quality:$("quality").value};$("previewHeadline").textContent=lang==="ru"?"Запрос готов":lang==="uz"?"So‘rov tayyor":"Prompt prepared";$("previewText").textContent=JSON.stringify(payload,null,2);$("status").textContent=t.ready;});
+</script>
+</body></html>
