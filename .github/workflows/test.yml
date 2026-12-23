@@ -9,6 +9,20 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ai_video_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ai_video_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -16,5 +30,24 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Run validation tests
+      - name: Run unit tests
         run: npm test
+      - name: Apply PostgreSQL migrations and provision least-privilege runtime role
+        env:
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          export PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGDATABASE=ai_video_test
+          psql -v ON_ERROR_STOP=1 -f db/migrations/0001_initial_schema.sql
+          psql -v ON_ERROR_STOP=1 -f db/migrations/0002_enable_row_level_security.sql
+          psql -v ON_ERROR_STOP=1 -f db/migrations/0003_transactional_budget_reservations.sql
+          psql -v ON_ERROR_STOP=1 -c "CREATE ROLE app_runtime LOGIN NOBYPASSRLS"
+          psql -v ON_ERROR_STOP=1 -c "GRANT USAGE ON SCHEMA public TO app_runtime"
+          psql -v ON_ERROR_STOP=1 -c "GRANT SELECT, INSERT, UPDATE, DELETE ON users, sessions, generation_jobs, audit_events TO app_runtime"
+          psql -v ON_ERROR_STOP=1 -c "GRANT EXECUTE ON FUNCTION public.reserve_generation_budget(uuid, uuid, integer) TO app_runtime"
+      - name: Verify PostgreSQL row-level security isolation
+        env:
+          PGPASSWORD: postgres
+        run: |
+          export PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGDATABASE=ai_video_test
+          psql -v ON_ERROR_STOP=1 -f db/tests/rls-integration.sql
