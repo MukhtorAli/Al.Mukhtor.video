@@ -7,6 +7,16 @@ VALUES
  ('11111111-1111-4111-8111-111111111111', 'rls-a@example.test', 'rls-a@example.test', 'salt-a', repeat('a', 128)),
  ('22222222-2222-4222-8222-222222222222', 'rls-b@example.test', 'rls-b@example.test', 'salt-b', repeat('b', 128));
 
+INSERT INTO public.sessions (id, user_id, token_hash, expires_at)
+VALUES
+ ('33333333-3333-4333-8333-333333333333', '11111111-1111-4111-8111-111111111111', repeat('a', 64), now() + interval '1 day'),
+ ('44444444-4444-4444-8444-444444444444', '22222222-2222-4222-8222-222222222222', repeat('b', 64), now() + interval '1 day');
+
+INSERT INTO public.audit_events (id, actor_user_id, event_type, resource_type, resource_id)
+VALUES
+ ('55555555-5555-4555-8555-555555555555', '11111111-1111-4111-8111-111111111111', 'test.a', 'test', 'a'),
+ ('66666666-6666-4666-8666-666666666666', '22222222-2222-4222-8222-222222222222', 'test.b', 'test', 'b');
+
 INSERT INTO public.generation_jobs
  (id, user_id, provider, model, prompt, aspect_ratio, duration_seconds, style, quality, estimated_cost_usd, status)
 VALUES
@@ -23,6 +33,14 @@ DECLARE n integer;
 BEGIN
   SELECT count(*) INTO n FROM public.generation_jobs;
   IF n <> 1 THEN RAISE EXCEPTION 'RLS leak: user A expected 1 job, saw %', n; END IF;
+  SELECT count(*) INTO n FROM public.sessions;
+  IF n <> 1 THEN RAISE EXCEPTION 'RLS leak: user A expected 1 session, saw %', n; END IF;
+  SELECT count(*) INTO n FROM public.audit_events;
+  IF n <> 1 THEN RAISE EXCEPTION 'RLS leak: user A expected 1 audit event, saw %', n; END IF;
+  SELECT count(*) INTO n FROM public.sessions WHERE id = '44444444-4444-4444-8444-444444444444';
+  IF n <> 0 THEN RAISE EXCEPTION 'RLS leak: user A can read user B session'; END IF;
+  SELECT count(*) INTO n FROM public.audit_events WHERE id = '66666666-6666-4666-8666-666666666666';
+  IF n <> 0 THEN RAISE EXCEPTION 'RLS leak: user A can read user B audit event'; END IF;
   SELECT count(*) INTO n FROM public.generation_jobs WHERE id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
   IF n <> 0 THEN RAISE EXCEPTION 'RLS leak: user A can read user B job'; END IF;
   UPDATE public.generation_jobs SET prompt = 'tampered by A'
@@ -33,7 +51,36 @@ BEGIN
     WHERE id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
   GET DIAGNOSTICS n = ROW_COUNT;
   IF n <> 0 THEN RAISE EXCEPTION 'RLS leak: user A deleted user B job'; END IF;
+  UPDATE public.sessions SET revoked_at = now()
+    WHERE id = '44444444-4444-4444-8444-444444444444';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 THEN RAISE EXCEPTION 'RLS leak: user A modified user B session'; END IF;
+  DELETE FROM public.sessions WHERE id = '44444444-4444-4444-8444-444444444444';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 THEN RAISE EXCEPTION 'RLS leak: user A deleted user B session'; END IF;
 END $$;
+COMMIT;
+
+-- Audit records are append-only for the runtime role, even for the actor's own rows.
+BEGIN;
+SELECT set_config('app.user_id', '11111111-1111-4111-8111-111111111111', true);
+DO $
+BEGIN
+  BEGIN
+    UPDATE public.audit_events SET event_type = 'tampered'
+      WHERE id = '55555555-5555-4555-8555-555555555555';
+    RAISE EXCEPTION 'Audit immutability failure: runtime updated an audit event';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    DELETE FROM public.audit_events
+      WHERE id = '55555555-5555-4555-8555-555555555555';
+    RAISE EXCEPTION 'Audit immutability failure: runtime deleted an audit event';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END $;
 COMMIT;
 
 -- A pooled connection must not retain A's identity after transaction end.
