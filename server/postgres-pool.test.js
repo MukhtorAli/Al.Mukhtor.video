@@ -33,7 +33,7 @@ test("rejects non-PostgreSQL URLs and malformed connection settings", () => {
 });
 
 test("requires verified TLS for production connections", () => {
-  assert.throws(() => getPostgresPoolConfig({ ...base, NODE_ENV: "production" }), /SSL cannot be disabled/);
+  assert.throws(() => getPostgresPoolConfig({ ...base, NODE_ENV: "production", DATABASE_SSL: "disable" }), /SSL cannot be disabled/);
   const config = getPostgresPoolConfig({ ...base, NODE_ENV: "production", DATABASE_SSL: "verify-full" });
   assert.deepEqual(config.ssl, { rejectUnauthorized: true });
 });
