@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { validateGeneration } from "./validation.js";
 import { submitGeneration } from "./provider.js";
@@ -52,6 +53,21 @@ const server = createServer(async (request, response) => {
   }
 
   const url = new URL(request.url || "/", `http://${request.headers.host || "localhost"}`);
+
+  if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
+    try {
+      const html = await readFile(new URL("../index.html", import.meta.url));
+      response.writeHead(200, {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      });
+      response.end(html);
+    } catch {
+      sendJson(response, 500, { error: "Frontend file could not be loaded." });
+    }
+    return;
+  }
 
   if (request.method === "GET" && url.pathname === "/api/health") {
     sendJson(response, 200, {
