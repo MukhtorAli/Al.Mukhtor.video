@@ -11,7 +11,7 @@ const WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
  * Conservative single-process monthly spend guard.
- * Reservations are retained for the UTC month once a provider request may have
+ * Reservations are retained for a rolling 30-day window once a provider request may have
  * reached Runway. This intentionally prefers blocking later jobs over risking
  * spending beyond the configured cap. Use a transactional database before
  * running multiple server instances.
