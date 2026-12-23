@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAuthStore } from "./auth-store.js";
@@ -36,6 +36,37 @@ test("rejects weak passwords and malformed email addresses", async () => {
     await auth.init();
     assert.ok((await auth.register("bad-email", "correct-horse-battery-42")).error);
     assert.ok((await auth.register("valid@example.com", "short")).error);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+
+test("rejects sessions for unknown users", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "video-auth-"));
+  try {
+    const auth = createAuthStore(join(directory, "auth.json"));
+    await auth.init();
+    await assert.rejects(() => auth.createSession("missing-user"), /unknown user/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("recovers persistence queue after a failed registration write", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "video-auth-"));
+  const file = join(directory, "auth.json");
+  try {
+    const auth = createAuthStore(file);
+    await auth.init();
+    await rm(file);
+    await mkdir(file);
+    await assert.rejects(
+      () => auth.register("retry@example.com", "correct-horse-battery-42")
+    );
+    await rm(file, { recursive: true });
+    const retry = await auth.register("retry@example.com", "correct-horse-battery-42");
+    assert.equal(retry.user.email, "retry@example.com");
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

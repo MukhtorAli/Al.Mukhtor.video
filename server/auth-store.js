@@ -27,8 +27,10 @@ export function createAuthStore(filePath = process.env.AUTH_STORE_PATH || new UR
   }
 
   async function save() {
-    queue = queue.then(persist);
-    return queue;
+    const operation = queue.then(persist);
+    // A failed disk write must not permanently poison later persistence attempts.
+    queue = operation.then(() => undefined, () => undefined);
+    return operation;
   }
 
   async function init() {
@@ -82,10 +84,19 @@ export function createAuthStore(filePath = process.env.AUTH_STORE_PATH || new UR
   }
 
   async function createSession(userId) {
+    if (!users.some((user) => user.id === userId)) {
+      throw new Error("Cannot create a session for an unknown user.");
+    }
     const token = randomBytes(32).toString("base64url");
     sessions = sessions.filter((session) => session.expiresAt > Date.now());
-    sessions.push({ tokenHash: digest(token), userId, expiresAt: Date.now() + SESSION_TTL_MS });
-    await save();
+    const session = { tokenHash: digest(token), userId, expiresAt: Date.now() + SESSION_TTL_MS };
+    sessions.push(session);
+    try {
+      await save();
+    } catch (error) {
+      sessions = sessions.filter((item) => item !== session);
+      throw error;
+    }
     return token;
   }
 
