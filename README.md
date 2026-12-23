@@ -12,7 +12,8 @@ Responsive multilingual (Russian, Uzbek, English) frontend prototype plus a prov
 - [x] Runway Dev adapter implemented (real requests require a private API key)
 - [x] Development-session task registry and Runway status polling endpoint
 - [x] Persistent local job metadata store (single-instance development; not a production database)
-- [ ] Durable queue, managed database, authentication, and video storage
+- [x] Development authentication foundation: scrypt password hashes, HttpOnly sessions, and per-user task ownership
+- [ ] Managed database, distributed queue, video storage, production CSRF/rate-limit hardening
 - [x] Frontend-to-backend request flow (provider remains intentionally unconfigured)
 - [ ] Deployment, production hardening, and end-to-end tests
 - [x] Provider pricing comparison and integration requirements (`docs/provider-selection.md`)
@@ -60,6 +61,6 @@ This is an early development scaffold, not a deployed service. It has no product
 2. Store the key as `RUNWAYML_API_SECRET` in the hosting provider's private environment settings. Do not put it in GitHub or browser JavaScript.
 3. Set `RUNWAY_MODEL` and verify the current model's supported settings and price in the Runway dashboard.
 4. The current estimate defaults to $0.12 per second for Gen-4.5: 5 seconds ≈ $0.60; 10 seconds ≈ $1.20, before taxes or any additional charges. The estimate is not a guaranteed quote.
-5. The adapter sends a real paid request only when the secret exists. The task-status endpoint uses a local JSON metadata store. There is not yet a managed database, output download/private storage, user authentication, per-user quotas, or production abuse protection; do not expose this endpoint to public users until those protections are implemented.
+5. The adapter sends a real paid request only when the secret exists. The task-status endpoint uses a local JSON metadata store. Generation creation and status lookup require a logged-in user; each task is associated with its owner. Authentication now has email/password registration and login, scrypt password hashing, HttpOnly SameSite=Strict session cookies, logout, a basic per-IP attempt limit, and ownership checks on generation status and creation. Accounts and sessions are stored in the local JSON file `data/auth.json`; this is development-only, single-instance storage. There is not yet a managed database, distributed rate limiting, email verification, password reset, robust CSRF/origin policy, per-user spending quotas, or private video storage. Do not expose this endpoint publicly until these protections and a security review are complete.
 
 Official docs: https://docs.dev.runwayml.com/api/ and https://dev.runwayml.com/pricing
