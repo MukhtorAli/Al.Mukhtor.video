@@ -2,19 +2,23 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { createJobStore } from "./job-store.js";
+import { createAuthStore } from "./auth-store.js";
 import { validateGeneration } from "./validation.js";
 import { submitGeneration, getGenerationStatus, isProviderConfigured, estimateGenerationCost } from "./provider.js";
 
 // Persistent local metadata store. Use a managed database for multi-instance production.
 const generationJobs = createJobStore();
 await generationJobs.init();
+const authStore = createAuthStore();
+await authStore.init();
+const authAttempts = new Map();
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "127.0.0.1";
 const MAX_BODY_BYTES = 16 * 1024;
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "";
 
-function sendJson(response, status, payload) {
+function sendJson(response, status, payload, extraHeaders = {}) {
   response.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
@@ -23,7 +27,32 @@ function sendJson(response, status, payload) {
   response.end(JSON.stringify(payload));
 }
 
-async function readJson(request) {
+
+function readCookie(request, name) {
+  const header = request.headers.cookie || "";
+  const pair = header.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${name}=`));
+  return pair ? decodeURIComponent(pair.slice(name.length + 1)) : "";
+}
+
+function sessionCookie(token, maxAge = 7 * 24 * 60 * 60) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  return `av_session=${encodeURIComponent(token)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure}`;
+}
+
+function currentUser(request) {
+  return authStore.getUserForToken(readCookie(request, "av_session"));
+}
+
+function authRateLimited(request) {
+  const key = request.socket.remoteAddress || "unknown";
+  const now = Date.now();
+  const recent = (authAttempts.get(key) || []).filter((time) => now - time < 15 * 60 * 1000);
+  if (recent.length >= 10) return true;
+  recent.push(now);
+  authAttempts.set(key, recent);
+  return false;
+}
+\nasync function readJson(request) {
   let body = "";
   for await (const chunk of request) {
     body += chunk;
@@ -85,7 +114,36 @@ const server = createServer(async (request, response) => {
     return;
   }
 
-  if (request.method === "POST" && url.pathname === "/api/estimate") {
+
+  if (request.method === "GET" && url.pathname === "/api/me") {
+    const user = currentUser(request);
+    if (!user) { sendJson(response, 401, { error: "Authentication required." }); return; }
+    sendJson(response, 200, { user });
+    return;
+  }
+
+  if (request.method === "POST" && (url.pathname === "/api/auth/register" || url.pathname === "/api/auth/login")) {
+    if (authRateLimited(request)) { sendJson(response, 429, { error: "Too many authentication attempts. Try again later." }); return; }
+    try {
+      const body = await readJson(request);
+      const result = url.pathname.endsWith("/register")
+        ? await authStore.register(body.email, body.password)
+        : await authStore.login(body.email, body.password);
+      if (result.error) { sendJson(response, 400, { error: result.error }); return; }
+      const token = await authStore.createSession(result.user.id);
+      sendJson(response, 200, { user: result.user }, { "set-cookie": sessionCookie(token) });
+    } catch (error) {
+      sendJson(response, error.status || 500, { error: error.status ? error.message : "Authentication failed." });
+    }
+    return;
+  }
+
+  if (request.method === "POST" && url.pathname === "/api/auth/logout") {
+    await authStore.revokeSession(readCookie(request, "av_session"));
+    sendJson(response, 200, { ok: true }, { "set-cookie": sessionCookie("", 0) });
+    return;
+  }
+\n  if (request.method === "POST" && url.pathname === "/api/estimate") {
     try {
       const body = await readJson(request);
       const validation = validateGeneration(body);
@@ -144,7 +202,7 @@ const server = createServer(async (request, response) => {
       // A paid request is submitted only when the server has a provider key.
       const result = await submitGeneration(validation.value);
       const id = randomUUID();
-      await generationJobs.create(id, { providerTaskId: result.providerTaskId, createdAt: new Date().toISOString() });
+      await generationJobs.create(id, { providerTaskId: result.providerTaskId, userId: user.id, createdAt: new Date().toISOString() });
       sendJson(response, 202, {
         id,
         provider: result.provider,
