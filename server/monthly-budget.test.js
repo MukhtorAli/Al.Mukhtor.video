@@ -54,14 +54,17 @@ test("persists reservations across restarts and does not double reserve a job", 
   });
 });
 
-test("uses a separate reservation bucket for each UTC calendar month", async () => {
+test("keeps reservations in the rolling 30-day window across calendar months", async () => {
   await withBudget(async (filePath) => {
     let now = Date.parse("2026-12-31T23:59:00.000Z");
     const budget = createMonthlyBudget({ filePath, limitUsd: 10, now: () => now });
     await budget.init();
     await budget.reserve("december-job", 10);
     now = Date.parse("2027-01-01T00:01:00.000Z");
+    assert.equal(budget.getUsage().reservedUsd, 10);
+    assert.equal((await budget.reserve("january-job", 0.01)).ok, false);
+    now += 30 * 24 * 60 * 60 * 1000 + 1;
     assert.equal(budget.getUsage().reservedUsd, 0);
-    assert.equal((await budget.reserve("january-job", 10)).ok, true);
+    assert.equal((await budget.reserve("february-job", 10)).ok, true);
   });
 });
