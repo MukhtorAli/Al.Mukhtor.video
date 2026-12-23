@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { createJobStore } from "./job-store.js";
 import { createAuthStore } from "./auth-store.js";
+import { createAuthRateLimiter } from "./auth-rate-limit.js";
 import { validateGeneration } from "./validation.js";
 import { submitGeneration, getGenerationStatus, isProviderConfigured, estimateGenerationCost } from "./provider.js";
 
@@ -11,7 +12,7 @@ const generationJobs = createJobStore();
 await generationJobs.init();
 const authStore = createAuthStore();
 await authStore.init();
-const authAttempts = new Map();
+const authRateLimiter = createAuthRateLimiter();
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "127.0.0.1";
@@ -48,12 +49,7 @@ function currentUser(request) {
 
 function authRateLimited(request) {
   const key = request.socket.remoteAddress || "unknown";
-  const now = Date.now();
-  const recent = (authAttempts.get(key) || []).filter((time) => now - time < 15 * 60 * 1000);
-  if (recent.length >= 10) return true;
-  recent.push(now);
-  authAttempts.set(key, recent);
-  return false;
+  return authRateLimiter.isLimited(key);
 }
 
 async function readJson(request) {
