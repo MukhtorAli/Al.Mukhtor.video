@@ -17,6 +17,8 @@ const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "127.0.0.1";
 const MAX_BODY_BYTES = 16 * 1024;
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "";
+// Paid generation is disabled unless an owner-configured per-job ceiling is set.
+const MAX_GENERATION_COST_USD = Number(process.env.MAX_GENERATION_COST_USD || 0);
 
 function sendJson(response, status, payload, extraHeaders = {}) {
   response.writeHead(status, {
@@ -213,7 +215,26 @@ const server = createServer(async (request, response) => {
         return;
       }
 
-      // A paid request is submitted only when the server has a provider key.
+      // Fail closed: a provider key alone must never authorize uncapped spending.
+      if (!Number.isFinite(MAX_GENERATION_COST_USD) || MAX_GENERATION_COST_USD <= 0) {
+        sendJson(response, 503, {
+          error: "Paid generation is disabled until a positive server-side spending ceiling is configured.",
+          code: "VIDEO_SPENDING_LIMIT_NOT_CONFIGURED"
+        });
+        return;
+      }
+      const estimatedCostUsd = estimateGenerationCost(validation.value);
+      if (estimatedCostUsd > MAX_GENERATION_COST_USD) {
+        sendJson(response, 400, {
+          error: "This generation exceeds the configured per-job spending ceiling.",
+          code: "VIDEO_SPENDING_LIMIT_EXCEEDED",
+          estimatedCostUsd,
+          maximumCostUsd: MAX_GENERATION_COST_USD
+        });
+        return;
+      }
+
+      // A paid request is submitted only after authentication, validation and the spending guard.
       const result = await submitGeneration(validation.value);
       const id = randomUUID();
       await generationJobs.create(id, { providerTaskId: result.providerTaskId, userId: user.id, createdAt: new Date().toISOString() });
