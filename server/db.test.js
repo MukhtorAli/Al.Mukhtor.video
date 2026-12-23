@@ -59,3 +59,13 @@ test("rolls back when setting the RLS context fails", async () => {
   assert.equal(pool.calls.at(-1).sql, "ROLLBACK");
   assert.equal(pool.released, true);
 });
+
+test("rolls back and releases the client when commit fails", async () => {
+  const pool = fakePool({ failAt: "COMMIT" });
+  await assert.rejects(
+    () => withUserDb(pool, USER_ID, async () => "done"),
+    /simulated database failure/
+  );
+  assert.equal(pool.calls.at(-1).sql, "ROLLBACK");
+  assert.equal(pool.released, true);
+});
