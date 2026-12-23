@@ -164,10 +164,19 @@ const server = createServer(async (request, response) => {
     return;
   }
 
+  if (request.method === "GET" && url.pathname === "/api/generations") {
+    const user = currentUser(request);
+    if (!user) { sendJson(response, 401, { error: "Authentication required." }); return; }
+    sendJson(response, 200, { generations: generationJobs.listForUser(user.id) });
+    return;
+  }
+
   const statusMatch = url.pathname.match(/^\/api\/generations\/([0-9a-f-]{36})$/i);
   if (request.method === "GET" && statusMatch) {
+    const user = currentUser(request);
+    if (!user) { sendJson(response, 401, { error: "Authentication required." }); return; }
     const job = generationJobs.get(statusMatch[1]);
-    if (!job) {
+    if (!job || job.userId !== user.id) {
       sendJson(response, 404, { error: "Generation not found." });
       return;
     }
@@ -191,6 +200,8 @@ const server = createServer(async (request, response) => {
   }
 
   if (request.method === "POST" && url.pathname === "/api/generations") {
+    const user = currentUser(request);
+    if (!user) { sendJson(response, 401, { error: "Authentication required." }); return; }
     try {
       const body = await readJson(request);
       const validation = validateGeneration(body);
