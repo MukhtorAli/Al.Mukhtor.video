@@ -47,6 +47,12 @@ export function createJobStore(filePath = process.env.JOB_STORE_PATH || new URL(
     get(id) {
       const job = jobs.get(id);
       return job ? { ...job } : undefined;
+    },
+    listForUser(userId) {
+      return [...jobs.entries()]
+        .filter(([, job]) => job.userId === userId)
+        .map(([id, job]) => ({ id, ...job }))
+        .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     }
   };
 }
