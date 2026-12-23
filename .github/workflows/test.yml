@@ -43,7 +43,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f db/migrations/0003_transactional_budget_reservations.sql
           psql -v ON_ERROR_STOP=1 -c "CREATE ROLE app_runtime LOGIN NOBYPASSRLS"
           psql -v ON_ERROR_STOP=1 -c "GRANT USAGE ON SCHEMA public TO app_runtime"
-          psql -v ON_ERROR_STOP=1 -c "GRANT SELECT, INSERT, UPDATE, DELETE ON users, sessions, generation_jobs, audit_events TO app_runtime"
+          psql -v ON_ERROR_STOP=1 -c "GRANT SELECT, INSERT, UPDATE, DELETE ON users, sessions, generation_jobs TO app_runtime"
+          psql -v ON_ERROR_STOP=1 -c "GRANT SELECT, INSERT ON audit_events TO app_runtime"
           psql -v ON_ERROR_STOP=1 -c "GRANT EXECUTE ON FUNCTION public.reserve_generation_budget(uuid, uuid, integer) TO app_runtime"
       - name: Verify PostgreSQL row-level security isolation
         env:
