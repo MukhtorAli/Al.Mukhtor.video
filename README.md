@@ -49,7 +49,7 @@ Example request:
 }
 ```
 
-The Runway adapter is implemented. Until `RUNWAYML_API_SECRET` is configured on the server, `POST /api/generations` returns HTTP 503 with `VIDEO_PROVIDER_NOT_CONFIGURED`. Once configured, a valid request submits a paid Runway task and returns an internal job ID and an estimated cost. The API key must never be placed in frontend code or committed to GitHub. The `POST /api/estimate` endpoint calculates an estimate without creating a paid task. The frontend requires a second explicit click before submitting a paid generation request. The status endpoint polls Runway and reports task state. Job metadata is now written atomically to `data/jobs.json` and survives a process restart on the same persistent disk. This local JSON store is a single-instance development bridge, not a production database: it does not coordinate multiple server instances and should be replaced with managed PostgreSQL before scaling. Runway output URLs are temporary (typically 24–48 hours) and are deliberately not exposed to the browser; private durable video storage is still required.
+The Runway adapter is implemented. Until `RUNWAYML_API_SECRET` is configured on the server, `POST /api/generations` returns HTTP 503 with `VIDEO_PROVIDER_NOT_CONFIGURED`. Once configured, a valid request submits a paid Runway task and returns an internal job ID and an estimated cost. The API key must never be placed in frontend code or committed to GitHub. The `POST /api/estimate` endpoint calculates an estimate without creating a paid task. The frontend requires a second explicit click before submitting a paid generation request. The status endpoint polls Runway and reports task state. Job metadata is written atomically to `data/jobs.json` and survives a process restart on the same persistent disk. This local JSON store is a single-instance development bridge, not a production database: it does not coordinate multiple server instances and should be replaced with managed PostgreSQL before scaling. Runway output URLs are temporary (typically 24–48 hours) and are deliberately not exposed to the browser; private durable video storage is still required.
 
 Copy `.env.example` to `.env` only for local configuration. Never commit real API keys.
 
@@ -57,6 +57,19 @@ Copy `.env.example` to `.env` only for local configuration. Never commit real AP
 
 This is an early development scaffold, not a deployed service. It has development authentication backed by local JSON files, but no production database, durable queue, video storage, or configured Runway account/key. The health endpoint reports whether a server-side provider key is present; that does not verify billing status or successful generation.
 
+## Production launch gate
+
+Do not expose the current scaffold as a public paid service until every item below is implemented and verified:
+
+1. **Database:** migrate accounts, sessions, generation jobs, usage and billing records to managed PostgreSQL. Apply migrations and test tenant/user ownership at the database boundary.
+2. **Sessions and request security:** enforce an explicit trusted-origin policy for state-changing requests, add CSRF protection appropriate to the cookie/session design, rotate session identifiers after login, and support revocation.
+3. **Abuse and spending controls:** add distributed per-account and per-IP rate limits, per-account quotas, maximum duration/model allowlists, idempotency keys, and a hard server-side spending ceiling. Reject requests that exceed the ceiling before contacting the provider.
+4. **Job processing:** move provider submissions and polling to a durable queue with bounded retries, timeouts, dead-letter handling, and safe recovery after worker restarts.
+5. **Video storage:** copy completed outputs into private object storage, issue short-lived signed playback links, and define retention/deletion rules. Never rely on temporary provider URLs as permanent user assets.
+6. **Operations:** configure HTTPS, secrets management, backups, structured logs with secret/PII redaction, monitoring, alerts, and a documented incident/recovery procedure.
+7. **Verification:** run unit, integration, authentication/authorization, cross-user isolation, payment-boundary, and end-to-end tests in CI; complete a security review before launch.
+
+A successful health check or the presence of a provider key is not proof that billing, generation, storage, or production security works. Keep the provider key absent until the owner explicitly approves a spending limit and configures the secret privately in the hosting environment. Never send the key in chat or commit it to the repository.
 
 ## Runway setup (paid API)
 
@@ -64,6 +77,6 @@ This is an early development scaffold, not a deployed service. It has developmen
 2. Store the key as `RUNWAYML_API_SECRET` in the hosting provider's private environment settings. Do not put it in GitHub or browser JavaScript.
 3. Set `RUNWAY_MODEL` and verify the current model's supported settings and price in the Runway dashboard.
 4. The current estimate defaults to $0.12 per second for Gen-4.5: 5 seconds ≈ $0.60; 10 seconds ≈ $1.20, before taxes or any additional charges. The estimate is not a guaranteed quote.
-5. The adapter sends a real paid request only when the secret exists. The task-status endpoint uses a local JSON metadata store. Generation creation and status lookup require a logged-in user; each task is associated with its owner. Authentication now has email/password registration and login, scrypt password hashing, HttpOnly SameSite=Strict session cookies, logout, a basic per-IP attempt limit, and ownership checks on generation status and creation. Accounts and sessions are stored in the local JSON file `data/auth.json`; this is development-only, single-instance storage. There is not yet a managed database, distributed rate limiting, email verification, password reset, robust CSRF/origin policy, per-user spending quotas, or private video storage. The personal cabinet currently lists generation task metadata only; it does not yet show finished video files or billing. Do not expose this endpoint publicly until these protections and a security review are complete.
+5. The adapter sends a real paid request only when the secret exists. The task-status endpoint uses a local JSON metadata store. Generation creation and status lookup require a logged-in user; each task is associated with its owner. Authentication has email/password registration and login, scrypt password hashing, HttpOnly SameSite=Strict session cookies, logout, a basic per-IP attempt limit, and ownership checks on generation status and creation. Accounts and sessions are stored in the local JSON file `data/auth.json`; this is development-only, single-instance storage. There is not yet a managed database, distributed rate limiting, email verification, password reset, robust CSRF/origin policy, per-user spending quotas, or private video storage. The personal cabinet currently lists generation task metadata only; it does not yet show finished video files or billing. Do not expose this endpoint publicly until these protections and a security review are complete.
 
 Official docs: https://docs.dev.runwayml.com/api/ and https://dev.runwayml.com/pricing
