@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { submitGeneration, estimateGenerationCost } from "./provider.js";
+import { submitGeneration, estimateGenerationCost, MODEL, PRICE_PER_SECOND_USD } from "./provider.js";
 
 test("provider boundary fails closed until an API key is configured", async () => {
   const previous = process.env.RUNWAYML_API_SECRET;
@@ -15,16 +15,21 @@ test("provider boundary fails closed until an API key is configured", async () =
   }
 });
 
-test("estimates cost using duration and configured per-second rate", () => {
-  const previous = process.env.RUNWAY_PRICE_PER_SECOND_USD;
-  process.env.RUNWAY_PRICE_PER_SECOND_USD = "0.12";
-  try {
-    assert.equal(estimateGenerationCost({ duration_seconds: 5 }), 0.6);
-    assert.equal(estimateGenerationCost({ duration_seconds: 10 }), 1.2);
-  } finally {
-    if (previous === undefined) delete process.env.RUNWAY_PRICE_PER_SECOND_USD;
-    else process.env.RUNWAY_PRICE_PER_SECOND_USD = previous;
+test("pins the approved Runway Gen-4.5 model and verified price", () => {
+  assert.equal(MODEL, "gen4.5");
+  assert.equal(PRICE_PER_SECOND_USD, 0.12);
+});
+
+test("estimates 5- and 10-second Gen-4.5 jobs exactly", () => {
+  assert.equal(estimateGenerationCost({ duration_seconds: 5 }), 0.6);
+  assert.equal(estimateGenerationCost({ duration_seconds: 10 }), 1.2);
+});
+
+test("rejects durations outside the server-validated price schedule", () => {
+  for (const duration_seconds of [0, 2, 6, 15, "10", null]) {
+    assert.throws(() => estimateGenerationCost({ duration_seconds }), /Only 5- or 10-second/);
   }
+  assert.throws(() => estimateGenerationCost(null), /Only 5- or 10-second/);
 });
 
 test("retrieves task status without exposing temporary output URLs", async () => {
