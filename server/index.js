@@ -31,7 +31,7 @@ function sendJson(response, status, payload, extraHeaders = {}) {
 function readCookie(request, name) {
   const header = request.headers.cookie || "";
   const pair = header.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${name}=`));
-  return pair ? decodeURIComponent(pair.slice(name.length + 1)) : "";
+  return pair ? pair.slice(name.length + 1) : "";
 }
 
 function sessionCookie(token, maxAge = 7 * 24 * 60 * 60) {
