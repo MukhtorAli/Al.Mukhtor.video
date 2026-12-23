@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { validateGeneration } from "./validation.js";
-import { submitGeneration } from "./provider.js";
+import { submitGeneration, isProviderConfigured, estimateGenerationCost } from "./provider.js";
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "127.0.0.1";
@@ -73,8 +73,9 @@ const server = createServer(async (request, response) => {
     sendJson(response, 200, {
       ok: true,
       service: "ai-video-generator-api",
-      providerConfigured: false,
-      mode: "scaffold"
+      providerConfigured: isProviderConfigured(),
+      provider: "runway",
+      mode: isProviderConfigured() ? "provider-ready" : "awaiting-api-key"
     });
     return;
   }
@@ -88,11 +89,14 @@ const server = createServer(async (request, response) => {
         return;
       }
 
-      // Deliberately do not create fake jobs or claim a video was generated.
-      await submitGeneration(validation.value);
+      // A paid request is submitted only when the server has a provider key.
+      const result = await submitGeneration(validation.value);
       sendJson(response, 202, {
         id: randomUUID(),
-        status: "submitted"
+        providerTaskId: result.providerTaskId,
+        provider: result.provider,
+        estimatedCostUsd: result.estimatedCostUsd,
+        status: result.status
       });
     } catch (error) {
       if (error.code === "VIDEO_PROVIDER_NOT_CONFIGURED") {
