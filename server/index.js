@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { validateGeneration } from "./validation.js";
-import { submitGeneration, getGenerationStatus, isProviderConfigured } from "./provider.js";
+import { submitGeneration, getGenerationStatus, isProviderConfigured, estimateGenerationCost } from "./provider.js";
 
 // Development-only registry. Restarting the process clears this map; use a database before deployment.
 const generationJobs = new Map();
@@ -80,6 +80,27 @@ const server = createServer(async (request, response) => {
       provider: "runway",
       mode: isProviderConfigured() ? "provider-ready" : "awaiting-api-key"
     });
+    return;
+  }
+
+  if (request.method === "POST" && url.pathname === "/api/estimate") {
+    try {
+      const body = await readJson(request);
+      const validation = validateGeneration(body);
+      if (!validation.ok) {
+        sendJson(response, 400, { error: validation.error });
+        return;
+      }
+      sendJson(response, 200, {
+        provider: "runway",
+        model: process.env.RUNWAY_MODEL || "gen4.5",
+        estimatedCostUsd: estimateGenerationCost(validation.value),
+        configured: isProviderConfigured(),
+        paidRequestWillBeMade: false
+      });
+    } catch (error) {
+      sendJson(response, error.status || 500, { error: error.message || "Could not estimate generation cost." });
+    }
     return;
   }
 
