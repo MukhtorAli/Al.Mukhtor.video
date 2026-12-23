@@ -23,7 +23,7 @@ npm test
 npm start
 ```
 
-The API listens on `http://127.0.0.1:3000` by default.
+The app and API are served together at `http://127.0.0.1:3000` by default. Open that address in your browser after running `npm start`.
 
 - Health check: `GET /api/health`
 - Generation contract: `POST /api/generations`
