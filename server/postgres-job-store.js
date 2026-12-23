@@ -1,6 +1,7 @@
 import { withUserDb } from "./db.js";
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;\nconst ALLOWED_STATUSES = new Set(["queued", "submitted", "processing", "succeeded", "failed", "canceled"]);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const ALLOWED_STATUSES = new Set(["queued", "submitted", "processing", "succeeded", "failed", "canceled"]);
 
 function requiredString(value, name, maximum = 20_000) {
   if (typeof value !== "string" || value.length === 0 || value.length > maximum) {
@@ -24,8 +25,10 @@ export function createPostgresJobStore(pool) {
 
   async function create(id, job) {
     requiredString(id, "Job ID", 36);
+    if (!UUID_RE.test(id)) throw new TypeError("Job ID must be a UUID.");
     if (!job || typeof job !== "object") throw new TypeError("A generation job is required.");
     const userId = requiredString(job.userId, "User ID", 36);
+    if (!UUID_RE.test(userId)) throw new TypeError("User ID must be a UUID.");
     const provider = requiredString(job.provider || "runway", "Provider", 32);
     const providerTaskId = requiredString(job.providerTaskId, "Provider task ID", 255);
     const model = requiredString(job.model, "Model", 64);
@@ -60,6 +63,7 @@ export function createPostgresJobStore(pool) {
 
   async function get(id, userId) {
     requiredString(id, "Job ID", 36);
+    if (!UUID_RE.test(id)) throw new TypeError("Job ID must be a UUID.");
     return withUserDb(pool, userId, async (client) => {
       const result = await client.query(
         `SELECT id, user_id, provider, provider_task_id, model, prompt,
