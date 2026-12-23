@@ -71,7 +71,7 @@ Do not expose the current scaffold as a public paid service until every item bel
 6. **Operations:** configure HTTPS, secrets management, backups, structured logs with secret/PII redaction, monitoring, alerts, and a documented incident/recovery procedure.
 7. **Verification:** run unit, integration, authentication/authorization, cross-user isolation, payment-boundary, and end-to-end tests in CI; complete a security review before launch.
 
-A successful health check or the presence of a provider key is not proof that billing, generation, storage, or production security works. Keep the provider key absent until the owner explicitly approves a spending limit and configures the secret privately in the hosting environment. Never send the key in chat or commit it to the repository.
+A successful health check or the presence of a provider key is not proof that billing, generation, storage, or production security works. The owner has approved a $10 rolling 30-day provider spend ceiling. Keep the provider key absent until it is privately configured in the hosting environment; no key is currently configured. Never send the key in chat or commit it to the repository.
 
 ## Runway setup (paid API)
 
