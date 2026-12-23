@@ -55,7 +55,7 @@ Copy `.env.example` to `.env` only for local configuration. Never commit real AP
 
 ## Scope and limitations
 
-This is an early development scaffold, not a deployed service. It has development authentication backed by local JSON files, but no production database, durable queue, video storage, or configured Runway account/key. The health endpoint reports whether a server-side provider key is present; that does not verify billing status or successful generation. The current $10 monthly ledger is a single-process development safeguard, not a production-grade global billing control.
+This is an early development scaffold, not a deployed service. It has development authentication backed by local JSON files, but no production database, durable queue, video storage, or configured Runway account/key. The health endpoint reports whether a server-side provider key is present; that does not verify billing status or successful generation. The current $10 rolling 30-day ledger is a single-process development safeguard, not a production-grade global billing control.
 
 ## Production launch gate
 
@@ -75,8 +75,8 @@ A successful health check or the presence of a provider key is not proof that bi
 
 1. Create a Runway Dev account at https://dev.runway.com/ and create an API key.
 2. Store the key as `RUNWAYML_API_SECRET` in the hosting provider's private environment settings. Do not put it in GitHub or browser JavaScript.
-3. Set `RUNWAY_MODEL` and verify the current model's supported settings and price in the Runway dashboard.
-4. The current estimate defaults to $0.12 per second for Gen-4.5: 5 seconds ≈ $0.60; 10 seconds ≈ $1.20, before taxes or any additional charges. The estimate is not a guaranteed quote.
+3. The server pins Gen-4.5 and its verified $0.12/second price; model and price are not client-selectable. Recheck the official price before enabling paid requests after any provider pricing change.
+4. The current server-side estimate uses the verified $0.12 per second Gen-4.5 rate: 5 seconds ≈ $0.60; 10 seconds ≈ $1.20, before taxes or any additional charges. The estimate is not a guaranteed quote.
 5. The adapter sends a real paid request only when the secret exists. The task-status endpoint uses a local JSON metadata store. Generation creation and status lookup require a logged-in user; each task is associated with its owner. Authentication has email/password registration and login, scrypt password hashing, HttpOnly SameSite=Strict session cookies, logout, a basic per-IP attempt limit, and ownership checks on generation status and creation. Accounts and sessions are stored in the local JSON file `data/auth.json`; this is development-only, single-instance storage. There is not yet a managed database, distributed rate limiting, email verification, password reset, robust CSRF/origin policy, per-user spending quotas, or private video storage. The personal cabinet currently lists generation task metadata only; it does not yet show finished video files or billing. Do not expose this endpoint publicly until these protections and a security review are complete.
 
 Official docs: https://docs.dev.runwayml.com/api/ and https://dev.runwayml.com/pricing
