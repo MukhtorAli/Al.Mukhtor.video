@@ -64,7 +64,7 @@ COMMIT;
 -- Audit records are append-only for the runtime role, even for the actor's own rows.
 BEGIN;
 SELECT set_config('app.user_id', '11111111-1111-4111-8111-111111111111', true);
-DO $
+DO $$
 BEGIN
   BEGIN
     UPDATE public.audit_events SET event_type = 'tampered'
