@@ -51,18 +51,86 @@
       <div class="play">▶</div><strong id="previewHeadline">Ваше видео появится здесь</strong><p id="previewText">Введите описание слева. Сейчас это интерфейсная демоверсия — подключение настоящей модели генерации ещё не выполнено.</p><div class="status" id="status"></div>
     </div></section>
   </main>
-  <div class="foot" id="foot">Демо-интерфейс. Реальная генерация, сервер, очередь задач и хранение видео пока не подключены.</div>
+  <div class="foot" id="foot">Интерфейс подключён к API. Платная генерация доступна только после настройки Runway API-ключа.</div>
 </div>
 <script>
 const copy={
 ru:{eyebrow:"ВАША ИДЕЯ — ВАШЕ ВИДЕО",headline:"Создавайте видео из текста",subtitle:"Опишите сцену, выберите формат и подготовьте запрос для генерации видео с помощью ИИ.",formTitle:"Настройки видео",promptLabel:"Опишите видео",placeholder:"Например: кинематографичный вид гор на рассвете, медленный пролёт камеры...",ratioLabel:"Соотношение сторон",durationLabel:"Длительность",styleLabel:"Стиль",qualityLabel:"Качество",generate:"Подготовить запрос",previewTitle:"Предпросмотр",previewHeadline:"Ваше видео появится здесь",previewText:"Введите описание слева. Сейчас это интерфейсная демоверсия — подключение настоящей модели генерации ещё не выполнено.",foot:"Демо-интерфейс. Реальная генерация, сервер, очередь задач и хранение видео пока не подключены.",empty:"Сначала напишите описание видео.",ready:"Запрос подготовлен локально. Для генерации необходимо подключить сервер и API видеомодели.",seconds:"секунд"},
-uz:{eyebrow:"SIZNING G‘OYANGIZ — SIZNING VIDEONGIZ",headline:"Matndan video yarating",subtitle:"Sahnani tasvirlang, formatni tanlang va AI video yaratish uchun so‘rov tayyorlang.",formTitle:"Video sozlamalari",promptLabel:"Videoni tasvirlang",placeholder:"Masalan: tongda tog‘larning kinomatografik ko‘rinishi, kameraning sekin harakati...",ratioLabel:"Tomonlar nisbati",durationLabel:"Davomiyligi",styleLabel:"Uslub",qualityLabel:"Sifat",generate:"So‘rovni tayyorlash",previewTitle:"Ko‘rib chiqish",previewHeadline:"Videongiz shu yerda ko‘rinadi",previewText:"Chap tomonda tavsif yozing. Hozircha bu demo interfeys — haqiqiy video modeli ulanmagan.",foot:"Demo interfeys. Haqiqiy generatsiya, server, vazifalar navbati va video saqlash hali ulanmagan.",empty:"Avval video tavsifini yozing.",ready:"So‘rov lokal tayyorlandi. Video yaratish uchun server va video modeli API sini ulash kerak.",seconds:"soniya"},
-en:{eyebrow:"YOUR IDEA — YOUR VIDEO",headline:"Create videos from text",subtitle:"Describe a scene, choose a format, and prepare a prompt for AI video generation.",formTitle:"Video settings",promptLabel:"Describe your video",placeholder:"For example: cinematic mountain view at sunrise, slow camera movement...",ratioLabel:"Aspect ratio",durationLabel:"Duration",styleLabel:"Style",qualityLabel:"Quality",generate:"Prepare prompt",previewTitle:"Preview",previewHeadline:"Your video will appear here",previewText:"Enter a description on the left. This is currently a UI demo — no real generation model is connected yet.",foot:"Demo interface. Real generation, server, job queue, and video storage are not connected yet.",empty:"Please enter a video description first.",ready:"Prompt prepared locally. A server and video model API must be connected to generate a video.",seconds:"seconds"}
+uz:{eyebrow:"SIZNING G‘OYANGIZ — SIZNING VIDEONGIZ",headline:"Matndan video yarating",subtitle:"Sahnani tasvirlang, formatni tanlang va AI video yaratish uchun so‘rov tayyorlang.",formTitle:"Video sozlamalari",promptLabel:"Videoni tasvirlang",placeholder:"Masalan: tongda tog‘larning kinomatografik ko‘rinishi, kameraning sekin harakati...",ratioLabel:"Tomonlar nisbati",durationLabel:"Davomiyligi",styleLabel:"Uslub",qualityLabel:"Sifat",generate:"So‘rovni tayyorlash",previewTitle:"Ko‘rib chiqish",previewHeadline:"Videongiz shu yerda ko‘rinadi",previewText:"Chap tomonda tavsif yozing. Hozircha bu demo interfeys — haqiqiy video modeli ulanmagan.",foot:"Interfeys API ga ulangan. Pullik generatsiya uchun Runway API kaliti kerak.",empty:"Avval video tavsifini yozing.",ready:"So‘rov lokal tayyorlandi. Video yaratish uchun server va video modeli API sini ulash kerak.",seconds:"soniya"},
+en:{eyebrow:"YOUR IDEA — YOUR VIDEO",headline:"Create videos from text",subtitle:"Describe a scene, choose a format, and prepare a prompt for AI video generation.",formTitle:"Video settings",promptLabel:"Describe your video",placeholder:"For example: cinematic mountain view at sunrise, slow camera movement...",ratioLabel:"Aspect ratio",durationLabel:"Duration",styleLabel:"Style",qualityLabel:"Quality",generate:"Prepare prompt",previewTitle:"Preview",previewHeadline:"Your video will appear here",previewText:"Enter a description on the left. This is currently a UI demo — no real generation model is connected yet.",foot:"Frontend connected to API. Paid generation requires a configured Runway API key.",empty:"Please enter a video description first.",ready:"Prompt prepared locally. A server and video model API must be connected to generate a video.",seconds:"seconds"}
 };
 const $=id=>document.getElementById(id);let lang="ru";
 function setLanguage(next){lang=next;const t=copy[lang];for(const k of ["eyebrow","headline","subtitle","formTitle","promptLabel","ratioLabel","durationLabel","styleLabel","qualityLabel","generate","previewTitle","previewHeadline","previewText","foot"])$(k).textContent=t[k];$("prompt").placeholder=t.placeholder;$("counter").textContent=$("prompt").value.length+" / 1200";}
 $("lang").addEventListener("change",e=>setLanguage(e.target.value));
 $("prompt").addEventListener("input",()=>{$("counter").textContent=$("prompt").value.length+" / 1200";});
-$("generate").addEventListener("click",async()=>{const t=copy[lang],p=$("prompt").value.trim();if(!p){$("status").textContent=t.empty;$("prompt").focus();return;}const payload={prompt:p,aspect_ratio:$("ratio").value,duration_seconds:Number($("duration").value),style:$("style").value,quality:$("quality").value};$("generate").disabled=true;$("generate").textContent=lang==="ru"?"Отправка...":lang==="uz"?"Yuborilmoqda...":"Sending...";$("status").textContent="";$("previewHeadline").textContent=lang==="ru"?"Отправляем запрос":lang==="uz"?"So‘rov yuborilmoqda":"Sending request";$("previewText").textContent=JSON.stringify(payload,null,2);try{const response=await fetch("/api/generations",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});const result=await response.json();if(response.status===503){$("previewHeadline").textContent=lang==="ru"?"Сервер доступен, AI-модель не подключена":lang==="uz"?"Server ishlayapti, AI modeli ulanmagan":"Server is online; AI model is not connected";$("status").textContent=t.ready;}else if(!response.ok){$("status").textContent=result.error||"Request failed";}else{$("previewHeadline").textContent=lang==="ru"?"Запрос принят":lang==="uz"?"So‘rov qabul qilindi":"Request accepted";$("status").textContent=lang==="ru"?"ID задачи: "+result.id:lang==="uz"?"Vazifa ID: "+result.id:"Job ID: "+result.id;}}catch(error){$("status").textContent=lang==="ru"?"Не удалось связаться с сервером. Запустите npm start и откройте http://127.0.0.1:3000.":lang==="uz"?"Serverga ulanib bo‘lmadi. npm start buyrug‘ini ishga tushiring.":"Could not reach the server. Run npm start and open http://127.0.0.1:3000.";}finally{$("generate").disabled=false;$("generate").textContent=t.generate;}});
+
+let estimate=null, pendingPayload=null, polling=false;
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function pollJob(id,statusUrl){
+  polling=true;
+  const started=Date.now();
+  while(Date.now()-started<10*60*1000){
+    await sleep(6000);
+    try{
+      const response=await fetch(statusUrl,{cache:"no-store"});
+      const result=await response.json();
+      if(!response.ok) throw new Error(result.error||"Status request failed");
+      $("status").textContent=(lang==="ru"?"Статус: ":lang==="uz"?"Holat: ":"Status: ")+result.status;
+      if(result.status==="SUCCEEDED"){
+        $("previewHeadline").textContent=lang==="ru"?"Видео готово":lang==="uz"?"Video tayyor":"Video completed";
+        $("previewText").textContent=result.outputAvailable?(lang==="ru"?"Видео создано. Подключение защищённого хранилища ещё не выполнено.":lang==="uz"?"Video yaratildi. Himoyalangan saqlash hali ulanmagan.":"Video generated. Secure storage is not connected yet."):"Задача завершена, но результат не найден.";
+        break;
+      }
+      if(["FAILED","CANCELED"].includes(result.status)){
+        $("previewHeadline").textContent=lang==="ru"?"Генерация не завершена":lang==="uz"?"Generatsiya bajarilmadi":"Generation did not complete";
+        $("previewText").textContent=String(result.failure||result.status);
+        break;
+      }
+    }catch(error){
+      $("status").textContent=(lang==="ru"?"Ошибка проверки: ":lang==="uz"?"Tekshirish xatosi: ":"Status check error: ")+error.message;
+      break;
+    }
+  }
+  if(Date.now()-started>=10*60*1000)$("status").textContent=lang==="ru"?"Ожидание остановлено. Проверьте задачу позже.":lang==="uz"?"Kuzatish to‘xtatildi. Keyinroq tekshiring.":"Polling stopped. Check the task later.";
+  polling=false;
+}
+$("generate").addEventListener("click",async()=>{
+  const t=copy[lang],p=$("prompt").value.trim();
+  if(!p){$("status").textContent=t.empty;$("prompt").focus();return;}
+  if(polling)return;
+  const payload=pendingPayload||{prompt:p,aspect_ratio:$("ratio").value,duration_seconds:Number($("duration").value),style:$("style").value,quality:$("quality").value};
+  $("generate").disabled=true;
+  try{
+    if(!estimate){
+      const response=await fetch("/api/estimate",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||"Estimate failed");
+      estimate=result;pendingPayload=payload;
+      $("previewHeadline").textContent=lang==="ru"?"Подтвердите стоимость":lang==="uz"?"Narxni tasdiqlang":"Confirm estimated cost";
+      $("previewText").textContent=(lang==="ru"?"Модель: ":"Model: ")+result.model+" · "+(lang==="ru"?"примерная стоимость: ":"taxminiy narx: ")+ "$"+Number(result.estimatedCostUsd).toFixed(2)+" USD. "+(lang==="ru"?"Это предварительная оценка, не списание.":"Bu taxminiy narx, hali to‘lov olinmaydi.");
+      $("status").textContent=result.configured?(lang==="ru"?"Повторно нажмите кнопку, чтобы отправить платный запрос.":"Pullik so‘rov yuborish uchun tugmani yana bosing."):(lang==="ru"?"API-ключ не настроен. Оплата не будет произведена.":"API kaliti sozlanmagan. To‘lov olinmaydi.");
+      $("generate").textContent=lang==="ru"?"Подтвердить и отправить":lang==="uz"?"Tasdiqlash va yuborish":"Confirm and submit";
+      return;
+    }
+    if(!estimate.configured)throw new Error(lang==="ru"?"Runway API-ключ не подключён.":"Runway API kaliti ulanmagan.");
+    if(JSON.stringify(payload)!==JSON.stringify(pendingPayload))throw new Error(lang==="ru"?"Настройки изменились. Сначала пересчитайте стоимость.":"Sozlamalar o‘zgardi. Avval narxni qayta hisoblang.");
+    $("generate").textContent=lang==="ru"?"Отправка...":"Sending...";
+    const response=await fetch("/api/generations",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error||"Generation request failed");
+    estimate=null;pendingPayload=null;
+    $("previewHeadline").textContent=lang==="ru"?"Запрос принят":lang==="uz"?"So‘rov qabul qilindi":"Request accepted";
+    $("previewText").textContent=lang==="ru"?"Задача отправлена провайдеру. Проверяем статус каждые 6 секунд.":"Task submitted. Checking status every 6 seconds.";
+    $("status").textContent="ID: "+result.id+" · "+(lang==="ru"?"оценка: ":"estimate: ")+"$"+Number(result.estimatedCostUsd).toFixed(2);
+    await pollJob(result.id,result.statusUrl||("/api/generations/"+result.id));
+  }catch(error){
+    $("status").textContent=error.message;
+    if(!estimate){pendingPayload=null;}
+  }finally{
+    $("generate").disabled=false;
+    $("generate").textContent=estimate?(lang==="ru"?"Подтвердить и отправить":"Confirm and submit"):t.generate;
+  }
+});
+
 </script>
 </body></html>
