@@ -33,12 +33,18 @@ COMMIT;
 
 The third argument to `set_config` is `true`, making the setting transaction-local so it does not leak to the next pooled connection user. Do not run protected queries outside that transaction. If no valid user ID is set, the policies return no rows and reject writes.
 
-## Registration and login
+## Registration and login — integration blocker
 
-- Registration must generate the user UUID server-side, set that UUID as the transaction-local `app.user_id`, then insert the new user in the same transaction.
-- Login should locate the account through a narrowly scoped authentication procedure or a separate tightly controlled authentication connection. Do not weaken the normal per-user RLS policy with a broad anonymous read grant.
-- Session creation, revocation, and lookup must use the authenticated user's transaction context. Store only a cryptographic hash of the opaque session token.
-- The current JSON auth store must not be treated as PostgreSQL-backed authentication.
+The current RLS policies are sufficient for already-authenticated per-user queries, but they do **not** by themselves provide a complete login bootstrap:
+
+- Before login, the server does not yet know the user's UUID. The current `users_select_self` policy therefore prevents a normal email lookup, and `sessions_select_self` prevents resolving a cookie token to its user.
+- Registration can generate the UUID on the server, set that UUID as transaction-local `app.user_id`, and insert the account in the same transaction. This does not solve login or session restoration.
+- Before wiring PostgreSQL authentication, design and security-review a narrowly scoped bootstrap path for account lookup and session-token resolution. It must accept only a server-computed token hash (never a raw browser-supplied SQL value), return only the minimum fields needed, enforce expiry/revocation, and avoid granting the runtime role broad cross-user SELECT access.
+- Do not solve this by disabling RLS, granting the runtime role `BYPASSRLS`, exposing all users/sessions, or trusting a user ID supplied by the browser. If using a database function or restricted view, explicitly verify its owner privileges, fixed `search_path`, EXECUTE/SELECT grants, returned columns, and behavior under `FORCE ROW LEVEL SECURITY`.
+- After the bootstrap resolves a valid user, set that UUID transaction-locally and perform ordinary session/job operations under the existing per-user policies. Store only a cryptographic hash of the opaque session token.
+- Add integration tests for valid, expired, revoked, unknown, and cross-user tokens before replacing the current JSON auth store.
+
+This is a deliberate blocker, not an implemented feature. The current JSON auth store must not be described as PostgreSQL-backed authentication.
 
 ## Verification checklist before switching the application
 
