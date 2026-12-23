@@ -20,7 +20,7 @@ Responsive multilingual (Russian, Uzbek, English) frontend prototype plus a prov
 - [x] Frontend-to-backend request flow (provider remains intentionally unconfigured)
 - [ ] Deployment, production hardening, and end-to-end tests
 - [x] Provider pricing comparison and integration requirements (`docs/provider-selection.md`)
-- [x] Test that the provider boundary fails closed when no provider is configured
+- [x] Test that the provider boundary fails closed when no provider is configured\n- [x] Persistent monthly spending reservations with the owner-approved hard cap of $10 per UTC month\n- [x] Per-video spending ceiling defaults to $1.20; requests are rejected before contacting Runway when either cap would be exceeded
 
 ## Run locally
 
@@ -49,13 +49,13 @@ Example request:
 }
 ```
 
-The Runway adapter is implemented. Until `RUNWAYML_API_SECRET` is configured on the server, `POST /api/generations` returns HTTP 503 with `VIDEO_PROVIDER_NOT_CONFIGURED`. Once configured, a valid request submits a paid Runway task and returns an internal job ID and an estimated cost. The API key must never be placed in frontend code or committed to GitHub. The `POST /api/estimate` endpoint calculates an estimate without creating a paid task. The frontend requires a second explicit click before submitting a paid generation request. The status endpoint polls Runway and reports task state. Job metadata is written atomically to `data/jobs.json` and survives a process restart on the same persistent disk. This local JSON store is a single-instance development bridge, not a production database: it does not coordinate multiple server instances and should be replaced with managed PostgreSQL before scaling. Runway output URLs are temporary (typically 24–48 hours) and are deliberately not exposed to the browser; private durable video storage is still required.
+The Runway adapter is implemented. Until `RUNWAYML_API_SECRET` is configured on the server, `POST /api/generations` returns HTTP 503 with `VIDEO_PROVIDER_NOT_CONFIGURED`. Once configured, a valid request submits a paid Runway task and returns an internal job ID and an estimated cost. The API key must never be placed in frontend code or committed to GitHub. The `POST /api/estimate` endpoint calculates an estimate without creating a paid task. A persistent local budget ledger reserves each estimated job cost before contacting Runway and hard-stops at the explicitly approved $10 per UTC calendar month; the default per-video ceiling is $1.20. Reservations are deliberately conservative and remain counted for the month, including when a submission result is ambiguous. This ledger is safe only for one server process on persistent disk; it is not a distributed/production billing ledger and must be replaced with transactional database accounting before multiple instances or public launch. The frontend requires a second explicit click before submitting a paid generation request. The status endpoint polls Runway and reports task state. Job metadata is written atomically to `data/jobs.json` and survives a process restart on the same persistent disk. This local JSON store is a single-instance development bridge, not a production database: it does not coordinate multiple server instances and should be replaced with managed PostgreSQL before scaling. Runway output URLs are temporary (typically 24–48 hours) and are deliberately not exposed to the browser; private durable video storage is still required.
 
 Copy `.env.example` to `.env` only for local configuration. Never commit real API keys.
 
 ## Scope and limitations
 
-This is an early development scaffold, not a deployed service. It has development authentication backed by local JSON files, but no production database, durable queue, video storage, or configured Runway account/key. The health endpoint reports whether a server-side provider key is present; that does not verify billing status or successful generation.
+This is an early development scaffold, not a deployed service. It has development authentication backed by local JSON files, but no production database, durable queue, video storage, or configured Runway account/key. The health endpoint reports whether a server-side provider key is present; that does not verify billing status or successful generation. The current $10 monthly ledger is a single-process development safeguard, not a production-grade global billing control.
 
 ## Production launch gate
 
@@ -63,7 +63,7 @@ Do not expose the current scaffold as a public paid service until every item bel
 
 1. **Database:** migrate accounts, sessions, generation jobs, usage and billing records to managed PostgreSQL. Apply migrations and test tenant/user ownership at the database boundary.
 2. **Sessions and request security:** enforce an explicit trusted-origin policy for state-changing requests, add CSRF protection appropriate to the cookie/session design, rotate session identifiers after login, and support revocation.
-3. **Abuse and spending controls:** add distributed per-account and per-IP rate limits, per-account quotas, maximum duration/model allowlists, idempotency keys, and a hard server-side spending ceiling. Reject requests that exceed the ceiling before contacting the provider.
+3. **Abuse and spending controls:** add distributed per-account and per-IP rate limits, per-account quotas, maximum duration/model allowlists, idempotency keys, and transactional spending accounting. Reject requests that exceed the approved monthly and per-job ceilings before contacting the provider.
 4. **Job processing:** move provider submissions and polling to a durable queue with bounded retries, timeouts, dead-letter handling, and safe recovery after worker restarts.
 5. **Video storage:** copy completed outputs into private object storage, issue short-lived signed playback links, and define retention/deletion rules. Never rely on temporary provider URLs as permanent user assets.
 6. **Operations:** configure HTTPS, secrets management, backups, structured logs with secret/PII redaction, monitoring, alerts, and a documented incident/recovery procedure.
