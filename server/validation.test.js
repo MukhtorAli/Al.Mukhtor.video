@@ -33,3 +33,7 @@ test("rejects an unsupported style", () => {
 test("rejects non-object input", () => {
   assert.equal(validateGeneration("not an object").ok, false);
 });
+
+test("rejects quality settings not supported by the pinned Gen-4.5 configuration", () => {
+  assert.equal(validateGeneration({ prompt: "A scene", quality: "high" }).ok, false);
+});
