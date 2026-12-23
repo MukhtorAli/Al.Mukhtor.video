@@ -23,7 +23,7 @@ const HOST = process.env.HOST || "127.0.0.1";
 const MAX_BODY_BYTES = 16 * 1024;
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "";
 // Paid generation is disabled unless an owner-configured per-job ceiling is set.
-const MAX_GENERATION_COST_USD = Number(process.env.MAX_GENERATION_COST_USD || 1.20);
+const MAX_GENERATION_COST_USD = Number(process.env.MAX_GENERATION_COST_USD ?? 0);
 
 function sendJson(response, status, payload, extraHeaders = {}) {
   response.writeHead(status, {
@@ -116,6 +116,7 @@ const server = createServer(async (request, response) => {
       ok: true,
       service: "ai-video-generator-api",
       providerConfigured: isProviderConfigured(),
+      spendingLimitConfigured: Number.isFinite(MAX_GENERATION_COST_USD) && MAX_GENERATION_COST_USD > 0,
       provider: "runway",
       mode: isProviderConfigured() ? "provider-ready" : "awaiting-api-key"
     });
@@ -165,6 +166,7 @@ const server = createServer(async (request, response) => {
         model: MODEL,
         estimatedCostUsd: estimateGenerationCost(validation.value),
         configured: isProviderConfigured(),
+        spendingLimitConfigured: Number.isFinite(MAX_GENERATION_COST_USD) && MAX_GENERATION_COST_USD > 0,
         paidRequestWillBeMade: false
       });
     } catch (error) {
