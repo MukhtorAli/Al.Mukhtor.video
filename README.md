@@ -9,10 +9,12 @@ Responsive multilingual (Russian, Uzbek, English) frontend prototype plus a prov
 - [x] Node.js HTTP API scaffold with health endpoint
 - [x] Request validation and automated validation tests
 - [x] Provider adapter boundary and safe environment template
-- [ ] Real video model integration (provider not selected; no API key configured)
+- [ ] Real video model integration (paid provider not authorized; no API key configured)
 - [ ] Persistent job queue, database, authentication, and video storage
-- [ ] Frontend-to-backend generation flow
+- [x] Frontend-to-backend request flow (provider remains intentionally unconfigured)
 - [ ] Deployment, production hardening, and end-to-end tests
+- [x] Provider pricing comparison and integration requirements (`docs/provider-selection.md`)
+- [x] Test that the provider boundary fails closed when no provider is configured
 
 ## Run locally
 
