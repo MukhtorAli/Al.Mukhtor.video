@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { createJobStore } from "./job-store.js";
 import { createAuthStore } from "./auth-store.js";
 import { createAuthRateLimiter } from "./auth-rate-limit.js";
+import { createMonthlyBudget } from "./monthly-budget.js";
 import { validateGeneration } from "./validation.js";
 import { submitGeneration, getGenerationStatus, isProviderConfigured, estimateGenerationCost } from "./provider.js";
 
@@ -13,13 +14,16 @@ await generationJobs.init();
 const authStore = createAuthStore();
 await authStore.init();
 const authRateLimiter = createAuthRateLimiter();
+// Owner-approved hard cap: never raise above USD 10 per UTC month without renewed approval.
+const monthlyBudget = createMonthlyBudget({ limitUsd: 10 });
+await monthlyBudget.init();
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "127.0.0.1";
 const MAX_BODY_BYTES = 16 * 1024;
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "";
 // Paid generation is disabled unless an owner-configured per-job ceiling is set.
-const MAX_GENERATION_COST_USD = Number(process.env.MAX_GENERATION_COST_USD || 0);
+const MAX_GENERATION_COST_USD = Number(process.env.MAX_GENERATION_COST_USD || 1.20);
 
 function sendJson(response, status, payload, extraHeaders = {}) {
   response.writeHead(status, {
@@ -218,7 +222,7 @@ const server = createServer(async (request, response) => {
       // Fail closed: a provider key alone must never authorize uncapped spending.
       if (!Number.isFinite(MAX_GENERATION_COST_USD) || MAX_GENERATION_COST_USD <= 0) {
         sendJson(response, 503, {
-          error: "Paid generation is disabled until a positive server-side spending ceiling is configured.",
+          error: "Paid generation is disabled until a positive per-job spending ceiling is configured.",
           code: "VIDEO_SPENDING_LIMIT_NOT_CONFIGURED"
         });
         return;
@@ -226,17 +230,39 @@ const server = createServer(async (request, response) => {
       const estimatedCostUsd = estimateGenerationCost(validation.value);
       if (estimatedCostUsd > MAX_GENERATION_COST_USD) {
         sendJson(response, 400, {
-          error: "This generation exceeds the configured per-job spending ceiling.",
+          error: "This generation exceeds the per-video spending ceiling.",
           code: "VIDEO_SPENDING_LIMIT_EXCEEDED",
           estimatedCostUsd,
           maximumCostUsd: MAX_GENERATION_COST_USD
         });
         return;
       }
+      if (!isProviderConfigured()) {
+        sendJson(response, 503, {
+          error: "Video generation provider is not configured yet.",
+          code: "VIDEO_PROVIDER_NOT_CONFIGURED"
+        });
+        return;
+      }
 
-      // A paid request is submitted only after authentication, validation and the spending guard.
-      const result = await submitGeneration(validation.value);
+      // Reserve the estimated maximum before contacting Runway. Reservations are
+      // intentionally conservative and remain counted for this UTC month.
       const id = randomUUID();
+      const reservation = await monthlyBudget.reserve(id, estimatedCostUsd);
+      if (!reservation.ok) {
+        sendJson(response, 429, {
+          error: "The approved monthly generation budget has been reached.",
+          code: "VIDEO_MONTHLY_BUDGET_EXCEEDED",
+          monthlyLimitUsd: reservation.limitUsd,
+          reservedUsd: reservation.reservedUsd,
+          remainingUsd: reservation.remainingUsd,
+          requestedUsd: reservation.requestedUsd
+        });
+        return;
+      }
+
+      // A paid request is submitted only after authentication, validation and both budget guards.
+      const result = await submitGeneration(validation.value);
       await generationJobs.create(id, { providerTaskId: result.providerTaskId, userId: user.id, createdAt: new Date().toISOString() });
       sendJson(response, 202, {
         id,
