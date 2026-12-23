@@ -94,6 +94,18 @@ test("registration rethrows unrelated database errors", async () => {
   );
 });
 
+test("login rejects malformed email and out-of-range passwords before database access", async () => {
+  const pool = fakePool();
+  const auth = createPostgresAuthStore(pool);
+  const genericFailure = { error: "Email or password is incorrect." };
+
+  assert.deepEqual(await auth.login("not-an-email", "correct horse battery"), genericFailure);
+  assert.deepEqual(await auth.login("person@example.com", "short"), genericFailure);
+  assert.deepEqual(await auth.login("person@example.com", "x".repeat(129)), genericFailure);
+  assert.deepEqual(await auth.login("person@example.com", null), genericFailure);
+  assert.equal(pool.calls.length, 0);
+});
+
 test("login verifies the stored scrypt hash and returns a generic failure", async () => {
   const pool = fakePool({ lookupRows: [user] });
   const auth = createPostgresAuthStore(pool);
