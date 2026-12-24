@@ -10,9 +10,9 @@ Use `server/migrations/001_initial_schema.sql` as the canonical schema for the f
 
 - The current HTTP API imports the development JSON stores (`createAuthStore`, `createJobStore`, and `createMonthlyBudget`) and has an explicit production runtime safety gate.
 - `server/postgres-repositories.js` queries `generation_jobs` and `spend_reservations`; those names and columns are defined by `server/migrations/001_initial_schema.sql`.
-- The current Backend tests workflow applies `db/migrations/0001` through `0003` and verifies RLS against that schema; it does **not** apply `server/migrations/001_initial_schema.sql`.
+- The Backend tests workflow retains its existing `db/migrations` checks and now has a separate `selected-server-schema` job that applies `server/migrations/001_initial_schema.sql` and runs `server/tests/rls-integration.sql`. The new job has been committed but its GitHub Actions result is not yet available.
 - The current `server/postgres-repositories.js` expects `spend_reservations`, while the CI migration track uses `budget_reservations`; the account/session tables also differ (`app_users`/`app_sessions` versus `users`/`sessions`).
-- Therefore, the successful CI RLS check validates the `db/migrations` track only. It does not validate the schema selected here or the current server repository layer.
+- The previously successful RLS run validates only the `db/migrations` track. The newly added job is intended to validate the selected server schema's RLS behavior; it does not yet validate the HTTP API integration or PostgreSQL repositories against a live database.
 
 ## Scope and safeguards
 
@@ -25,7 +25,7 @@ Use `server/migrations/001_initial_schema.sql` as the canonical schema for the f
 
 ## Required implementation sequence
 
-1. Resolve the CI/schema mismatch first: either migrate the Backend tests workflow and RLS test to `server/migrations/001_initial_schema.sql`, or deliberately adapt the server repository layer to the `db/migrations` schema. Do not claim either path is verified until CI runs it.
+1. Confirm the new `selected-server-schema` CI job passes. Keep the legacy migration checks isolated; do not apply both migration tracks to one database.
 2. Add/verify a PostgreSQL connection pool and safe startup configuration; fail closed if production DB configuration is absent.
 3. Implement database-backed registration, login, session lookup, session revocation, and session expiry without exposing password hashes or raw session tokens.
 4. Replace JSON generation/job and budget persistence with PostgreSQL transactions and repositories.
@@ -34,4 +34,4 @@ Use `server/migrations/001_initial_schema.sql` as the canonical schema for the f
 
 ## Current status
 
-The canonical schema has been selected for the first integration path, but the existing Backend tests workflow still exercises the competing `db/migrations` schema. The selected server schema has not yet been validated by that workflow. The HTTP API is not wired to PostgreSQL, no production database has been provisioned, and the service is not deployed.
+The canonical schema has been selected for the first integration path. CI now has separate jobs for the legacy migration track and the selected server schema; the new server-schema job is awaiting its first result. The HTTP API is not wired to PostgreSQL, no production database has been provisioned, and the service is not deployed.
