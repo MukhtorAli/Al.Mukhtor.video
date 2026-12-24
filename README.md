@@ -23,7 +23,7 @@ Responsive multilingual (Russian, Uzbek, English) frontend prototype plus a prov
 - [x] Static migration safety tests for required tables, transaction boundaries, and forced RLS policies
 - [x] PostgreSQL repository layer for user-scoped generation history and transactional monthly spend reservations
 - [x] Fake-pool unit tests for repository SQL parameterization, RLS transaction context, spend-cap enforcement, idempotency, and rollback
-- [ ] Wire PostgreSQL repositories into HTTP authentication, generation, and history routes; install/configure PostgreSQL driver and run live integration tests
+- [ ] Wire PostgreSQL repositories into HTTP authentication, generation, and history routes; install/configure PostgreSQL driver and run live integration tests (see [PostgreSQL integration status](docs/postgres-integration-status.md) for a discovered schema-track mismatch that must be resolved first)
 - [ ] Execute migrations against a real PostgreSQL instance and add database-backed integration tests
 - [ ] Managed PostgreSQL integration, durable queue, private video storage, production CSRF/rate-limit hardening
 - [x] Frontend-to-backend request flow (provider remains intentionally unconfigured)
