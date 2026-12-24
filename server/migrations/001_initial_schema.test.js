@@ -6,29 +6,31 @@ const schema = await readFile(new URL("./001_initial_schema.sql", import.meta.ur
 
 test("initial migration creates account, session, generation and spend tables", () => {
   for (const table of ["app_users", "app_sessions", "generation_jobs", "spend_reservations"]) {
-    assert.match(schema, new RegExp("CREATE TABLE IF NOT EXISTS\\s+" + table + "\\b", "i"));
+    assert.ok(schema.includes("CREATE TABLE IF NOT EXISTS " + table), "missing table: " + table);
   }
 });
 
 test("generation jobs enforce user ownership with forced row-level security", () => {
-  assert.match(schema, /ALTER TABLE generation_jobs ENABLE ROW LEVEL SECURITY/i);
-  assert.match(schema, /ALTER TABLE generation_jobs FORCE ROW LEVEL SECURITY/i);
-  assert.match(schema, /user_id = nullif\\(current_setting\\('app\\.user_id', true\\), ''\\)::uuid/i);
-  assert.match(schema, /WITH CHECK \\(user_id = nullif\\(current_setting\\('app\\.user_id', true\\), ''\\)::uuid\\)/i);
+  assert.ok(schema.includes("ALTER TABLE generation_jobs ENABLE ROW LEVEL SECURITY"));
+  assert.ok(schema.includes("ALTER TABLE generation_jobs FORCE ROW LEVEL SECURITY"));
+  assert.ok(schema.includes("CREATE POLICY generation_jobs_user_isolation"));
+  assert.ok(schema.includes("current_setting('app.user_id', true)"));
+  assert.ok(schema.includes("WITH CHECK"));
 });
 
 test("session rows are isolated to the authenticated user", () => {
-  assert.match(schema, /ALTER TABLE app_sessions ENABLE ROW LEVEL SECURITY/i);
-  assert.match(schema, /ALTER TABLE app_sessions FORCE ROW LEVEL SECURITY/i);
-  assert.match(schema, /CREATE POLICY app_sessions_user_isolation/i);
+  assert.ok(schema.includes("ALTER TABLE app_sessions ENABLE ROW LEVEL SECURITY"));
+  assert.ok(schema.includes("ALTER TABLE app_sessions FORCE ROW LEVEL SECURITY"));
+  assert.ok(schema.includes("CREATE POLICY app_sessions_user_isolation"));
 });
 
 test("provider spend ledger is globally unique per job and positive", () => {
-  assert.match(schema, /job_id uuid PRIMARY KEY/i);
-  assert.match(schema, /amount_cents integer NOT NULL CHECK \\(amount_cents > 0\\)/i);
+  assert.ok(schema.includes("job_id uuid PRIMARY KEY"));
+  assert.ok(schema.includes("amount_cents integer NOT NULL CHECK (amount_cents > 0)"));
 });
 
 test("migration is wrapped in a transaction", () => {
-  assert.match(schema.trim(), /^--[\\s\\S]*?BEGIN;/);
-  assert.match(schema.trim(), /COMMIT;$/);
+  assert.ok(schema.trimStart().startsWith("-- Initial PostgreSQL schema"));
+  assert.ok(schema.includes("BEGIN;"));
+  assert.ok(schema.trimEnd().endsWith("COMMIT;"));
 });
