@@ -46,6 +46,22 @@ BEGIN
 END $$;
 COMMIT;
 
+-- Session lookup/revocation is permitted only for the exact token hash supplied
+-- by the backend after hashing the HttpOnly cookie. This is needed before user_id
+-- is known; unrelated sessions remain invisible.
+BEGIN;
+SELECT set_config('app.session_token_hash', repeat('b', 64), true);
+DO $
+DECLARE n integer;
+BEGIN
+  SELECT count(*) INTO n FROM public.app_sessions;
+  IF n <> 1 THEN RAISE EXCEPTION 'Session token lookup returned % rows instead of one', n; END IF;
+  DELETE FROM public.app_sessions WHERE token_hash = repeat('b', 64);
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 1 THEN RAISE EXCEPTION 'Exact-token session revocation failed'; END IF;
+END $;
+COMMIT;
+
 -- Transaction-local identity must not survive a pooled connection transaction.
 BEGIN;
 DO $$
