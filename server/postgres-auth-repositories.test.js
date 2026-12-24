@@ -77,8 +77,8 @@ test("revokes only the session matching the supplied digest", async () => {
     : { rows: [] });
   const result = await createPostgresAuthRepositories(pool).revokeSession(HASH);
   assert.equal(result, true);
-  assert.match(pool.calls[3].sql, /DELETE FROM app_sessions WHERE token_hash = \$1/);
-  assert.deepEqual(pool.calls[3].params, [HASH]);
+  assert.match(pool.calls[2].sql, /DELETE FROM app_sessions WHERE token_hash = \$1/);
+  assert.deepEqual(pool.calls[2].params, [HASH]);
   assert.equal(pool.calls.at(-1).sql, "COMMIT");
 });
 
