@@ -57,5 +57,16 @@ DROP POLICY IF EXISTS app_sessions_user_isolation ON app_sessions;
 CREATE POLICY app_sessions_user_isolation ON app_sessions
   USING (user_id = nullif(current_setting('app.user_id', true), '')::uuid)
   WITH CHECK (user_id = nullif(current_setting('app.user_id', true), '')::uuid);
+-- Session restoration starts with a bearer token, before the user ID is known.
+-- The backend hashes the high-entropy cookie token and sets this transaction-local
+-- value; the raw token is never sent to PostgreSQL or stored in the database.
+DROP POLICY IF EXISTS app_sessions_token_lookup ON app_sessions;
+CREATE POLICY app_sessions_token_lookup ON app_sessions
+  FOR SELECT
+  USING (token_hash = nullif(current_setting('app.session_token_hash', true), ''));
+DROP POLICY IF EXISTS app_sessions_token_revoke ON app_sessions;
+CREATE POLICY app_sessions_token_revoke ON app_sessions
+  FOR DELETE
+  USING (token_hash = nullif(current_setting('app.session_token_hash', true), ''));
 
 COMMIT;
