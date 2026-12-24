@@ -31,7 +31,7 @@ Responsive multilingual (Russian, Uzbek, English) frontend prototype plus a prov
 - [x] Trusted Origin allowlist for browser requests, with strict production write-request checks
 - [x] Origin validation rejects opaque `null`, malformed, path-bearing, and credential-bearing origins
 - [x] Automated tests for trusted-origin enforcement and malformed-origin rejection
-- [x] Backend CI PostgreSQL integration job: migrations, least-privilege runtime role, and live RLS isolation check (latest observed run passed)
+- [x] Backend CI PostgreSQL integration job validates the legacy `db/migrations` schema and RLS isolation; it does not yet validate the selected `server/migrations` schema or current PostgreSQL repositories (see [database schema decision](docs/database-schema-decision.md))
 - [ ] Deployment, production hardening, and end-to-end tests
 - [x] Provider pricing comparison and integration requirements (`docs/provider-selection.md`)
 - [x] Test that the provider boundary fails closed when no provider is configured
