@@ -21,6 +21,7 @@ Responsive multilingual (Russian, Uzbek, English) frontend prototype plus a prov
 - [x] Transaction-scoped PostgreSQL RLS helper in `server/db.js` with fake-pool unit tests (not yet connected to a live PostgreSQL database or the running API)
 - [x] Initial PostgreSQL migration for users, sessions, generation jobs, and global spend reservations
 - [x] Static migration safety tests for required tables, transaction boundaries, and forced RLS policies
+- [x] PostgreSQL authentication repository scaffold for account lookup/creation, RLS-scoped sessions, token-hash session restoration, and revocation (unit-tested; not yet wired into HTTP routes)
 - [x] PostgreSQL repository layer for user-scoped generation history and transactional monthly spend reservations
 - [x] Fake-pool unit tests for repository SQL parameterization, RLS transaction context, spend-cap enforcement, idempotency, and rollback
 - [x] Select `server/migrations/001_initial_schema.sql` as the canonical schema for the first API integration; decision and safeguards documented in [database schema decision](docs/database-schema-decision.md)
@@ -31,7 +32,7 @@ Responsive multilingual (Russian, Uzbek, English) frontend prototype plus a prov
 - [x] Trusted Origin allowlist for browser requests, with strict production write-request checks
 - [x] Origin validation rejects opaque `null`, malformed, path-bearing, and credential-bearing origins
 - [x] Automated tests for trusted-origin enforcement and malformed-origin rejection
-- [x] Backend CI PostgreSQL integration job validates the legacy `db/migrations` schema and RLS isolation; it does not yet validate the selected `server/migrations` schema or current PostgreSQL repositories (see [database schema decision](docs/database-schema-decision.md))
+- [x] Backend CI retains legacy `db/migrations` checks and adds a separate job for the selected `server/migrations` schema and session-token RLS behavior; latest result is pending (see [database schema decision](docs/database-schema-decision.md))
 - [ ] Deployment, production hardening, and end-to-end tests
 - [x] Provider pricing comparison and integration requirements (`docs/provider-selection.md`)
 - [x] Test that the provider boundary fails closed when no provider is configured
