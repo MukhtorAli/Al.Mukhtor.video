@@ -21,6 +21,9 @@ Responsive multilingual (Russian, Uzbek, English) frontend prototype plus a prov
 - [x] Transaction-scoped PostgreSQL RLS helper in `server/db.js` with fake-pool unit tests (not yet connected to a live PostgreSQL database or the running API)
 - [x] Initial PostgreSQL migration for users, sessions, generation jobs, and global spend reservations
 - [x] Static migration safety tests for required tables, transaction boundaries, and forced RLS policies
+- [x] PostgreSQL repository layer for user-scoped generation history and transactional monthly spend reservations
+- [x] Fake-pool unit tests for repository SQL parameterization, RLS transaction context, spend-cap enforcement, idempotency, and rollback
+- [ ] Wire PostgreSQL repositories into HTTP authentication, generation, and history routes; install/configure PostgreSQL driver and run live integration tests
 - [ ] Execute migrations against a real PostgreSQL instance and add database-backed integration tests
 - [ ] Managed PostgreSQL integration, durable queue, private video storage, production CSRF/rate-limit hardening
 - [x] Frontend-to-backend request flow (provider remains intentionally unconfigured)
