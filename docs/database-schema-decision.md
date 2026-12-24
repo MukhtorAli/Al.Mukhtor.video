@@ -27,11 +27,11 @@ Use `server/migrations/001_initial_schema.sql` as the canonical schema for the f
 
 1. Confirm the new `selected-server-schema` CI job passes. Keep the legacy migration checks isolated; do not apply both migration tracks to one database.
 2. Add/verify a PostgreSQL connection pool and safe startup configuration; fail closed if production DB configuration is absent.
-3. Implement database-backed registration, login, session lookup, session revocation, and session expiry without exposing password hashes or raw session tokens.
+3. Implemented an initial PostgreSQL auth repository scaffold and token-hash RLS context helper. Next, wire password hashing and the repository methods into the HTTP routes, then add live integration tests for registration, login, session restore, revocation, and expiry.
 4. Replace JSON generation/job and budget persistence with PostgreSQL transactions and repositories.
 5. Add live integration tests for registration/login/logout/session restore, cross-user access denial, job persistence, concurrent spend reservations, rollback, and the $10 rolling cap.
 6. Only after these pass, consider removing the production runtime gate and proceed to deployment review.
 
 ## Current status
 
-The canonical schema has been selected for the first integration path. CI now has separate jobs for the legacy migration track and the selected server schema; the new server-schema job is awaiting its first result. The HTTP API is not wired to PostgreSQL, no production database has been provisioned, and the service is not deployed.
+The canonical schema has been selected for the first integration path. CI now has separate jobs for the legacy migration track and the selected server schema; the new server-schema job is awaiting its first result. The PostgreSQL auth repository scaffold is committed but not connected to the HTTP API. The HTTP API still uses JSON stores; no production database has been provisioned, and the service is not deployed.
