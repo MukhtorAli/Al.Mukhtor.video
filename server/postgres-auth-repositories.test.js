@@ -65,7 +65,7 @@ test("restores a user using only the transaction-scoped token digest", async () 
     : { rows: [] });
   const result = await createPostgresAuthRepositories(pool).getUserForTokenHash(HASH);
   assert.equal(result.id, USER);
-  assert.equal(pool.calls[2].sql, "SELECT set_config('app.session_token_hash', $1, true)");
+  assert.equal(pool.calls[1].sql, "SELECT set_config('app.session_token_hash', $1, true)");
   assert.deepEqual(pool.calls[2].params, [HASH]);
   assert.match(pool.calls[3].sql, /expires_at > now\(\)/);
   assert.equal(pool.calls.at(-1).sql, "COMMIT");
