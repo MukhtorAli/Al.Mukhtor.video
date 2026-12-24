@@ -19,6 +19,9 @@ Responsive multilingual (Russian, Uzbek, English) frontend prototype plus a prov
 - [x] Authenticated generation history API with per-user filtering and task-status ownership checks
 - [x] Automated test for generation-history isolation between users
 - [x] Transaction-scoped PostgreSQL RLS helper in `server/db.js` with fake-pool unit tests (not yet connected to a live PostgreSQL database or the running API)
+- [x] Initial PostgreSQL migration for users, sessions, generation jobs, and global spend reservations
+- [x] Static migration safety tests for required tables, transaction boundaries, and forced RLS policies
+- [ ] Execute migrations against a real PostgreSQL instance and add database-backed integration tests
 - [ ] Managed PostgreSQL integration, durable queue, private video storage, production CSRF/rate-limit hardening
 - [x] Frontend-to-backend request flow (provider remains intentionally unconfigured)
 - [ ] Deployment, production hardening, and end-to-end tests
