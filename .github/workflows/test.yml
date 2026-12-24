@@ -52,3 +52,32 @@ jobs:
         run: |
           export PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGDATABASE=ai_video_test
           psql -v ON_ERROR_STOP=1 -f db/tests/rls-integration.sql
+
+  selected-server-schema:
+    name: Selected server schema and RLS
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ai_video_server_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ai_video_server_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Apply selected server schema and verify RLS
+        env:
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          export PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGDATABASE=ai_video_server_test
+          psql -v ON_ERROR_STOP=1 -f server/migrations/001_initial_schema.sql
+          psql -v ON_ERROR_STOP=1 -f server/tests/rls-integration.sql
