@@ -26,7 +26,7 @@ SET ROLE app_runtime_server;
 
 BEGIN;
 SELECT set_config('app.user_id', '11111111-1111-4111-8111-111111111111', true);
-DO $$$
+DO $
 DECLARE n integer;
 BEGIN
   SELECT count(*) INTO n FROM public.generation_jobs;
@@ -64,7 +64,7 @@ COMMIT;
 
 -- Transaction-local identity must not survive a pooled connection transaction.
 BEGIN;
-DO $$$
+DO $
 DECLARE n integer;
 BEGIN
   SELECT count(*) INTO n FROM public.generation_jobs;
