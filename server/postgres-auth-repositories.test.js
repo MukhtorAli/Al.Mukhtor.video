@@ -67,7 +67,7 @@ test("restores a user using only the transaction-scoped token digest", async () 
   assert.equal(result.id, USER);
   assert.equal(pool.calls[1].sql, "SELECT set_config('app.session_token_hash', $1, true)");
   assert.deepEqual(pool.calls[2].params, [HASH]);
-  assert.match(pool.calls[3].sql, /expires_at > now\(\)/);
+  assert.match(pool.calls[2].sql, /expires_at > now\(\)/);
   assert.equal(pool.calls.at(-1).sql, "COMMIT");
 });
 
