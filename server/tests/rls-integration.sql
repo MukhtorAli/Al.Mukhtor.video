@@ -73,5 +73,11 @@ END $$;
 COMMIT;
 
 RESET ROLE;
+
+-- Remove test grants before dropping the temporary runtime role. PostgreSQL
+-- refuses DROP ROLE while schema/table privileges still reference that role.
+REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM app_runtime_server;
+REVOKE ALL PRIVILEGES ON SCHEMA public FROM app_runtime_server;
 DROP ROLE app_runtime_server;
+
 SELECT 'Selected server schema RLS checks passed' AS result;
