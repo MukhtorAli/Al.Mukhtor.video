@@ -96,7 +96,6 @@ export function createPostgresAuthStore(pool, { now = () => Date.now() } = {}) {
   async function createSession(userId) {
     const token = randomBytes(32).toString("base64url");
     const tokenHash = digest(token);
-    const sessionId = randomUUID();
     const expiresAt = new Date(now() + SESSION_TTL_MS).toISOString();
     await withUserDb(pool, userId, async (client) => {
       await client.query(
