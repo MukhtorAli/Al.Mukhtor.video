@@ -32,7 +32,7 @@ Responsive multilingual (Russian, Uzbek, English) frontend prototype plus a prov
 - [x] Trusted Origin allowlist for browser requests, with strict production write-request checks
 - [x] Origin validation rejects opaque `null`, malformed, path-bearing, and credential-bearing origins
 - [x] Automated tests for trusted-origin enforcement and malformed-origin rejection
-- [x] Backend CI retains legacy `db/migrations` checks and adds a separate job for the selected `server/migrations` schema and session-token RLS behavior; latest result is pending (see [database schema decision](docs/database-schema-decision.md))
+- [x] Backend CI retains legacy `db/migrations` checks and adds a separate job for the selected `server/migrations` schema and session-token RLS behavior; latest verified push run passed both Node.js 20/22 CI and the selected-schema RLS job (see [PostgreSQL integration status](docs/postgres-integration-status.md))
 - [ ] Deployment, production hardening, and end-to-end tests
 - [x] Provider pricing comparison and integration requirements (`docs/provider-selection.md`)
 - [x] Test that the provider boundary fails closed when no provider is configured
