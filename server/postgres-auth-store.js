@@ -6,7 +6,7 @@ import {
   timingSafeEqual
 } from "node:crypto";
 import { promisify } from "node:util";
-import { withUserDb } from "./db.js";
+import { withUserDb, withSessionTokenDb } from "./db.js";
 import {
   lookupPostgresUser,
   resolvePostgresSessionUserId
@@ -32,7 +32,7 @@ async function derivePasswordHash(password, salt) {
 /**
  * PostgreSQL-backed auth repository.
  *
- * The pool must use the least-privilege app_runtime role described in db/README.md.
+ * The pool must use the least-privilege app_runtime role described in the production database runbook. This adapter targets server/migrations, not the separate db/migrations schema.
  * This adapter is intentionally not wired into the HTTP server until live DB
  * integration tests and deployment configuration are available.
  */
@@ -59,14 +59,14 @@ export function createPostgresAuthStore(pool, { now = () => Date.now() } = {}) {
     try {
       await withUserDb(pool, id, async (client) => {
         await client.query(
-          "INSERT INTO public.users (id, email, email_normalized, password_salt, password_hash) VALUES ($1, $2, $3, $4, $5)",
-          [id, email, email, salt, passwordHash]
+          "INSERT INTO public.app_users (id, email, password_salt, password_hash) VALUES ($1, $2, $3, $4)",
+          [id, email, salt, passwordHash]
         );
       });
     } catch (error) {
       // The pre-check is for a friendly response; the unique constraint is the
       // authority when two registrations race for the same normalized email.
-      if (error?.code === "23505" && error?.constraint === "users_email_normalized_key") {
+      if (error?.code === "23505" && error?.constraint === "app_users_email_key") {
         return { error: "An account with this email already exists." };
       }
       throw error;
@@ -100,8 +100,8 @@ export function createPostgresAuthStore(pool, { now = () => Date.now() } = {}) {
     const expiresAt = new Date(now() + SESSION_TTL_MS).toISOString();
     await withUserDb(pool, userId, async (client) => {
       await client.query(
-        "INSERT INTO public.sessions (id, user_id, token_hash, expires_at) VALUES ($1, $2, $3, $4)",
-        [sessionId, userId, tokenHash, expiresAt]
+        "INSERT INTO public.app_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)",
+        [tokenHash, userId, expiresAt]
       );
     });
     return token;
@@ -112,7 +112,7 @@ export function createPostgresAuthStore(pool, { now = () => Date.now() } = {}) {
     if (!userId) return null;
     return withUserDb(pool, userId, async (client) => {
       const result = await client.query(
-        "SELECT id, email FROM public.users WHERE id = $1 LIMIT 1",
+        "SELECT id, email FROM public.app_users WHERE id = $1 LIMIT 1",
         [userId]
       );
       const row = result.rows?.[0];
@@ -126,9 +126,9 @@ export function createPostgresAuthStore(pool, { now = () => Date.now() } = {}) {
     const userId = await resolvePostgresSessionUserId(pool, token);
     if (!userId) return;
     const tokenHash = digest(token);
-    await withUserDb(pool, userId, async (client) => {
+    await withSessionTokenDb(pool, tokenHash, async (client) => {
       await client.query(
-        "UPDATE public.sessions SET revoked_at = statement_timestamp() WHERE user_id = $1 AND token_hash = $2 AND revoked_at IS NULL",
+        "DELETE FROM public.app_sessions WHERE user_id = $1 AND token_hash = $2",
         [userId, tokenHash]
       );
     });
