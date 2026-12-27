@@ -29,3 +29,12 @@ The narrow bootstrap functions in `db/migrations/0004_auth_bootstrap_functions.s
 - No production deployment has been performed.
 - Runway paid generation remains disabled unless the server is privately configured with the provider key and an explicit per-video ceiling. Never place secrets in GitHub or chat.
 - The owner-approved provider spend cap remains USD 10 per rolling 30-day window; do not raise it without renewed approval.
+
+## Latest CI verification (2026-12-27)
+
+The latest push commit `ff7f9bbc5a9f5515811270c1704c61da0eab1bdd` completed both GitHub Actions workflows successfully:
+
+- `CI`: Node.js 20 and Node.js 22 test jobs passed.
+- `Backend tests`: the general backend test job and the `Selected server schema and RLS` job passed.
+
+This confirms the automated checks for the selected migration/RLS path pass in CI. It does **not** mean a managed PostgreSQL instance has been provisioned, the HTTP API has been switched from JSON stores, or live API/database integration has been verified.
