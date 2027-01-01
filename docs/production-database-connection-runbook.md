@@ -14,8 +14,8 @@ Status: prepared; database is not yet provisioned or connected.
 ## Required order before enabling production
 
 1. Provision one managed PostgreSQL database (a free tier is acceptable for initial development).
-2. Apply only `server/migrations/001_initial_schema.sql` using a separate migration/admin credential.
-3. Review and add narrow authentication bootstrap SQL for normalized-email lookup and opaque session-token resolution. Do not grant the runtime role unrestricted cross-user access to `app_users`.
+2. Apply `server/migrations/001_initial_schema.sql` using a separate migration/admin credential.
+3. Apply `server/migrations/002_auth_bootstrap_functions.sql` using the migration owner. It defines the narrow `auth_lookup_user(text)` and `auth_resolve_session(text)` SECURITY DEFINER functions, revokes default PUBLIC execution, and grants execution to `app_runtime` only if that role already exists. If `app_runtime` is created later, re-run the two explicit GRANT statements as the function owner before deployment. Keep the function owner separate from the runtime role; do not grant the runtime role unrestricted cross-user access to `app_users`.
 4. Align the auth, job, and spend repositories to this selected schema. Do not reuse the existing `db/migrations`-based auth scaffold without a reviewed schema migration.
 5. Add the `pg` Node.js dependency and initialize the pool from `DATABASE_URL`; fail closed if configuration or database health checks fail.
 6. Wire HTTP routes to asynchronous PostgreSQL repositories. Remove JSON stores from production paths only after live integration tests pass.
