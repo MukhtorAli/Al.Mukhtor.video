@@ -8,7 +8,7 @@ Status: prepared; database is not yet provisioned or connected.
 - The production runtime gate in `server/runtime-mode.js` must remain enabled until all three stores are replaced and live integration/security tests pass.
 - The canonical first-integration schema decision is `server/migrations/001_initial_schema.sql` (`app_users`, `app_sessions`, `generation_jobs`, `spend_reservations`).
 - The separate `db/migrations` track is a different schema and must not be applied to the same database.
-- The current PostgreSQL auth scaffold in `server/postgres-auth-store.js` targets the other `users`/`sessions` schema and is NOT compatible with the selected `server/migrations` schema. Do not wire it in as-is.
+- The current `server/postgres-auth-store.js` and `server/postgres-auth-bootstrap.js` target the selected `app_users`/`app_sessions` schema and its `auth_lookup_user` / `auth_resolve_session` functions. They are still not wired into the HTTP server; job and transactional spend repositories also need to be aligned and tested before production.
 - Latest checked CI passed Node.js 20, Node.js 22, backend tests, and selected-server-schema RLS checks. CI does not provision a live database or prove API integration.
 
 ## Required order before enabling production
