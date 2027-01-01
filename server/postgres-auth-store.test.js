@@ -18,8 +18,8 @@ function fakePool({ lookupRows = [], sessionRows = [], userRows = [], insertErro
           calls.push({ scope: "client", sql, params });
           if (sql === "BEGIN" || sql === "COMMIT" || sql === "ROLLBACK") return { rows: [] };
           if (sql.includes("SELECT set_config")) return { rows: [] };
-          if (sql.includes("SELECT id, email FROM public.users")) return { rows: userRows };
-          if (sql.startsWith("INSERT INTO public.users") && insertError) throw insertError;
+          if (sql.includes("SELECT id, email FROM public.app_users")) return { rows: userRows };
+          if (sql.startsWith("INSERT INTO public.app_users") && insertError) throw insertError;
           return { rows: [] };
         },
         release() { calls.push({ scope: "client", sql: "RELEASE" }); }
@@ -60,10 +60,10 @@ test("registration checks duplicate email and uses a user-scoped transaction for
   const result = await auth.register(" Person@Example.com ", "long-enough-password");
   assert.match(result.user.id, /^[0-9a-f-]{36}$/i);
   assert.equal(result.user.email, "person@example.com");
-  const insert = pool.calls.find((call) => call.sql?.startsWith("INSERT INTO public.users"));
+  const insert = pool.calls.find((call) => call.sql?.startsWith("INSERT INTO public.app_users"));
   assert.ok(insert);
-  assert.equal(insert.params[2], "person@example.com");
-  assert.equal(insert.params[4].length, 128);
+  assert.equal(insert.params[1], "person@example.com");
+  assert.equal(insert.params[3].length, 128);
   assert.ok(pool.calls.some((call) => call.sql === "COMMIT"));
   assert.ok(pool.calls.some((call) => call.sql === "RELEASE"));
 });
@@ -72,7 +72,7 @@ test("registration handles a concurrent duplicate-email unique violation", async
   const pool = fakePool({
     insertError: Object.assign(new Error("duplicate key"), {
       code: "23505",
-      constraint: "users_email_normalized_key"
+      constraint: "app_users_email_key"
     })
   });
   const auth = createPostgresAuthStore(pool);
@@ -119,11 +119,11 @@ test("session creation stores only a token digest in an RLS transaction", async 
   const auth = createPostgresAuthStore(pool, { now: () => 1_800_000_000_000 });
   const token = await auth.createSession(user.user_id);
   assert.match(token, /^[A-Za-z0-9_-]{43}$/);
-  const insert = pool.calls.find((call) => call.sql?.startsWith("INSERT INTO public.sessions"));
+  const insert = pool.calls.find((call) => call.sql?.startsWith("INSERT INTO public.app_sessions"));
   assert.ok(insert);
   assert.equal(insert.params[1], user.user_id);
-  assert.notEqual(insert.params[2], token);
-  assert.equal(insert.params[2].length, 64);
+  assert.notEqual(insert.params[0], token);
+  assert.equal(insert.params[0].length, 64);
   assert.ok(pool.calls.some((call) => call.sql === "COMMIT"));
 });
 
@@ -136,7 +136,7 @@ test("session resolution loads only the matching user under RLS context", async 
   const token = "A".repeat(43);
   assert.deepEqual(await auth.getUserForToken(token), { id: user.user_id, email: user.email });
   assert.ok(pool.calls.some((call) => call.sql?.includes("SELECT set_config")));
-  assert.ok(pool.calls.some((call) => call.sql?.includes("SELECT id, email FROM public.users")));
+  assert.ok(pool.calls.some((call) => call.sql?.includes("SELECT id, email FROM public.app_users")));
 });
 
 test("invalid session tokens do not access the database", async () => {
@@ -147,17 +147,16 @@ test("invalid session tokens do not access the database", async () => {
   assert.equal(pool.calls.length, 0);
 });
 
-test("revocation is user-scoped and parameterized", async () => {
+test("revocation is scoped to the opaque token hash and parameterized", async () => {
   const pool = fakePool({ sessionRows: [{ user_id: user.user_id }] });
   const auth = createPostgresAuthStore(pool);
   await auth.revokeSession("A".repeat(43));
-  const update = pool.calls.find((call) => call.sql?.startsWith("UPDATE public.sessions"));
-  assert.ok(update);
-  assert.equal(update.params[0], user.user_id);
-  assert.equal(update.params[1].length, 64);
+  const deletion = pool.calls.find((call) => call.sql?.startsWith("DELETE FROM public.app_sessions"));
+  assert.ok(deletion);
+  assert.equal(deletion.params[0], user.user_id);
+  assert.equal(deletion.params[1].length, 64);
   assert.ok(pool.calls.some((call) => call.sql === "COMMIT"));
 });
-
 
 test("login accepts a valid scrypt password hash and normalizes the email", async () => {
   const { scrypt: scryptCallback } = await import("node:crypto");
